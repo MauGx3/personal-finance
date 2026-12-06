@@ -189,6 +189,104 @@ python manage.py generate_tax_reports --output-dir /tmp/tax_reports
 python manage.py generate_tax_reports --dry-run --verbose
 ```
 
+## Brazilian IRPF Export
+
+The tax app can produce a filing aid for the Brazilian annual return (DIRPF)
+for one calendar year of income. It is a workbook to transcribe into the
+Receita Federal program, not the return itself: every file carries a
+disclaimer to check the figures against the broker's informes and notas de
+corretagem.
+
+**Verified years:** income of 2026 (DIRPF 2027). Rates and thresholds were
+checked on 2026-12-06; the ficha codes come from the DIRPF 2026 layout and
+must be re-checked when the PGD 2027 is released (around March 2027). Asking
+for a year that has not been verified returns an error. All parameters live
+in `personal_finance/tax/irpf_rules.py`.
+
+### What it calculates
+
+- Weighted-average acquisition cost per asset across all brokers, with fees
+  in the cost. This is a separate engine (`irpf_engine.py`) from the US
+  FIFO/LIFO tax lots and does not change any US report.
+- Day trade: the quantity bought and sold of an asset on the same day at the
+  same broker (each portfolio counts as one broker), taxed at 20%.
+- Common operations at 15%, with the R$ 20.000/month exemption applied to
+  the month's gross spot-stock sales across all brokers (not to ETFs, BDRs,
+  FIIs or day trades). Exempt gains go to Rendimentos Isentos, code 20.
+- FII gains at 20%, in their own section, with no exemption.
+- Losses offset later gains only within the same category, with no time
+  limit.
+- Estimated IRRF "dedo-duro" (0,005% of sales, 1% of day-trade gains),
+  offset against tax due; the rest is reported for the annual adjustment.
+- DARF 6015 per month with its due date (last business day of the next
+  month, national bank holidays only); amounts under R$ 10 roll forward.
+- Bens e Direitos at cost on 31/12 of the previous and the current year.
+- Dividends per payer (code 09), FII income, and JCP net of IRRF (code 10).
+- Months in which one payer's dividends exceed R$ 50.000 (Lei 15.270/2025):
+  the expected 10% withholding on the whole amount, for the IRPFM
+  calculation.
+
+### Data it reads
+
+- Trades: `portfolios.Transaction` (BUY, SELL, SPLIT; DIV as dividends).
+- Only Brazilian assets: `currency="BRL"`, a B3 exchange code or a `.SA`
+  ticker. Other assets are skipped with a warning.
+- Asset class: `Asset.metadata["irpf_class"]` (`acao`, `etf`, `bdr`, `fii`,
+  `renda_fixa`) when set; otherwise inferred from `asset_type` and ticker.
+- Payer CNPJ: `Asset.metadata["cnpj"]`.
+- JCP and FII income, and dividends with IRRF withheld: `tax.DividendIncome`
+  rows of type `jcp`, `fii_income` or `br_dividend`.
+
+### API
+
+```bash
+# Generate (or regenerate) the report
+POST /api/tax/reports/generate/
+{"year": 2026, "report_type": "irpf"}
+
+# Download: zip with CSV files + XLSX (default), or the XLSX alone
+GET /api/tax/reports/{id}/download/
+GET /api/tax/reports/{id}/download/?file_format=xlsx
+```
+
+`report_type="all"` does not include the IRPF report; request it explicitly.
+Downloads are limited to the requesting user's own reports.
+
+### Management command
+
+```bash
+python manage.py generate_irpf_reports --user alice --year 2026 \
+    --output-dir /tmp/irpf
+python manage.py generate_irpf_reports --user alice --dry-run --verbose
+```
+
+Files are written to `<output-dir>/<username>/`, named
+`irpf-<year>-<section>.csv` and `irpf-<year>.xlsx`, with no CPF or other
+personal data in the names.
+
+### Workbook layout
+
+| File / sheet | DIRPF area |
+| --- | --- |
+| `bens_e_direitos` | Bens e Direitos (group-code, CNPJ, 31/12 positions at cost, discriminação) |
+| `rendimentos_isentos` | Rendimentos Isentos e Não Tributáveis (09, 20, FII income) |
+| `tributacao_exclusiva` | Tributação Exclusiva/Definitiva (JCP, code 10) |
+| `renda_variavel_mensal` | Renda Variável, month by month per category |
+| `darf` | DARF 6015 per month |
+| `retencao_dividendos` | Dividends above R$ 50.000/month per payer |
+| `resumo` | Totals, loss carryforward, warnings |
+| `roteiro` | Filling checklist per ficha |
+
+CSV files use `;` as the separator and Brazilian number format
+(`1.234,56`), so they open directly in a pt-BR spreadsheet. The same data
+and generation date always produce byte-identical CSV files.
+
+### Not covered
+
+Filing or PGD/GCAP import files, broker-statement import, crypto, foreign
+assets, fixed-income tax (reported at cost in Bens e Direitos only; use the
+bank's informe), subscription rights, and bonus shares with a declared cost.
+
 ## Usage Examples
 
 ### Basic Tax Calculation

@@ -1,0 +1,13 @@
+﻿Relatório;IRPF - ano-calendário 2026 - Roteiro de preenchimento
+Gerado em;2027-03-01
+Códigos conferidos com;DIRPF 2026 (ano-calendário 2025)
+Aviso;Relatório auxiliar, não é a declaração. Confira cada valor com os informes de rendimentos e as notas de corretagem, e com as regras da Receita Federal para o ano. Em caso de dúvida, consulte um contador.
+
+Ficha;O que preencher
+Bens e Direitos;Um item por ativo, com o grupo-código da planilha. Informe a situação em 31/12 pelo custo de aquisição, nunca pelo valor de mercado, e copie a discriminação.
+Rendimentos Isentos e Não Tributáveis;"Código 09 para dividendos, um lançamento por fonte pagadora; código 20 para o total de ganhos isentos em ações; rendimentos de FII no código indicado na planilha."
+Rendimentos Sujeitos à Tributação Exclusiva/Definitiva;Código 10 para JCP, pelo valor líquido do informe da empresa ou da corretora. Valores marcados como estimados devem ser trocados pelos do informe.
+Renda Variável - Operações Comuns/Day-Trade;Preencha mês a mês o resultado, o prejuízo a compensar, o IRRF e o imposto pago, usando a aba Renda Variável e a aba DARF.
+Renda Variável - Operações em FII ou Fiagro;Use as linhas da categoria FII/Fiagro da aba Renda Variável.
+Imposto Pago/Retido;"O IRRF não compensado durante o ano aparece no resumo; confirme o valor nas notas de corretagem antes de informar."
+Dividendos acima de R$ 50 mil (Lei 15.270/2025);"Se houver linhas na aba Retenção Dividendos, confira o IRRF de 10% no informe da empresa; ele entra no cálculo do imposto mínimo (IRPFM) da declaração."

@@ -28,6 +28,7 @@ Core Features
 - **Tax Calculation Engine**: Automated capital gains/losses and dividend income processing
 - **Tax Loss Harvesting**: Opportunity identification and optimization strategies
 - **Tax Optimization**: Personalized recommendations for tax-efficient strategies
+- **Brazilian IRPF export**: Annual DIRPF workbook (Bens e Direitos, Rendimentos Isentos, Tributação Exclusiva, Renda Variável, DARF) computed on weighted-average cost; see ``TAX_USAGE.md`` and ``personal_finance/tax/irpf_rules.py``
 - **Tax Reporting**: Generation of tax forms and comprehensive reports
 - **Wash Sale Detection**: Automatic detection and compliance with wash sale rules
 - **Tax Lot Tracking**: Precise cost basis tracking with multiple accounting methods

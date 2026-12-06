@@ -242,6 +242,10 @@ class DividendIncome(models.Model):
         ("ordinary", "Ordinary Dividend"),
         ("capital_gain", "Capital Gain Distribution"),
         ("return_of_capital", "Return of Capital"),
+        # Brazilian income, used only by the IRPF export.
+        ("br_dividend", "Dividendos (Brasil)"),
+        ("jcp", "Juros sobre capital próprio (Brasil)"),
+        ("fii_income", "Rendimentos de FII (Brasil)"),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)
@@ -452,6 +456,7 @@ class TaxReport(models.Model):
         ("form_8949", "Form 8949 - Sales and Dispositions"),
         ("tax_summary", "Annual Tax Summary"),
         ("loss_carryforward", "Loss Carryforward Report"),
+        ("irpf", "IRPF - Brazilian annual income tax export"),
     ]
 
     user = models.ForeignKey(User, on_delete=models.CASCADE)

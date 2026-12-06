@@ -542,6 +542,33 @@ class TaxReportService:
         logger.info("Generated loss carryforward report: %s", tax_report.id)
         return tax_report
 
+    def generate_irpf_report(self, user: User, tax_year: TaxYear) -> TaxReport:
+        """Generate the Brazilian IRPF export for one calendar year.
+
+        Uses the separate average-cost engine in ``irpf_engine``; it never
+        reads or changes the US FIFO/LIFO tax lots. Not part of
+        ``generate_all_tax_reports``: request it explicitly.
+
+        Raises:
+            ValueError: if IRPF rules for the year have not been verified.
+        """
+        from .irpf_service import IrpfService
+
+        logger.info(f"Generating IRPF report for tax year {tax_year.year}")
+        payload = IrpfService(user).build_payload(tax_year.year)
+        tax_report, _ = TaxReport.objects.update_or_create(
+            user=user,
+            tax_year=tax_year,
+            report_type="irpf",
+            defaults={
+                "report_data": payload,
+                "total_dividend_income": Decimal(
+                    payload["totals"]["dividends"]
+                ),
+            },
+        )
+        return tax_report
+
     def generate_all_tax_reports(
         self, user: User, tax_year: TaxYear
     ) -> Dict[str, TaxReport]:
