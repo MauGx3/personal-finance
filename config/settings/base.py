@@ -380,7 +380,9 @@ BRAPI_API_KEY = env("BRAPI_API_KEY", default="")
 BRAPI_BASE_URL = env("BRAPI_BASE_URL", default="https://brapi.dev")
 BRAPI_TIMEOUT_SECONDS = env.int("BRAPI_TIMEOUT_SECONDS", default=10)
 # Tickers per quote request. The free plan allows 1; raise it on paid plans.
-BRAPI_MAX_SYMBOLS_PER_REQUEST = env.int("BRAPI_MAX_SYMBOLS_PER_REQUEST", default=1)
+BRAPI_MAX_SYMBOLS_PER_REQUEST = env.int(
+    "BRAPI_MAX_SYMBOLS_PER_REQUEST", default=1
+)
 # How long a B3 quote is reused before asking brapi again (saves quota).
 BRAPI_QUOTE_CACHE_SECONDS = env.int("BRAPI_QUOTE_CACHE_SECONDS", default=900)
 # Tesouro Direto prices change once per business day.

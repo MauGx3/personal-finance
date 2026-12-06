@@ -62,7 +62,8 @@
                                                     {{ asset.current_price|floatformat:2 }}
                                                     {% if asset.currency != "BRL" %}{{ asset.currency|default:"USD" }}{% endif %}
                                                     {% if asset.is_price_stale %}
-                                                        <span class="badge bg-warning text-dark" title="Last updated {{ asset.last_price_update|date:'d/m/Y H:i'|default:'never' }}">stale</span>
+                                                        <span class="badge bg-warning text-dark"
+                                                              title="Last updated {{ asset.last_price_update|date:'d/m/Y H:i'|default:'never' }}">stale</span>
                                                     {% endif %}
                                                 {% else %}
                                                     <span class="text-muted">-</span>

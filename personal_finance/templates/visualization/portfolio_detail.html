@@ -136,9 +136,9 @@
                 </div>
                 <div class="col-md-4 text-md-end">
                     {% for code, amount in portfolio.value_by_currency.items %}
-                    <div class="h3 mb-1">{{ code }} {{ amount|floatformat:2 }}</div>
+                        <div class="h3 mb-1">{{ code }} {{ amount|floatformat:2 }}</div>
                     {% empty %}
-                    <div class="h3 mb-1">&mdash;</div>
+                        <div class="h3 mb-1">&mdash;</div>
                     {% endfor %}
                     <div class="opacity-75">Total Portfolio Value</div>
                 </div>

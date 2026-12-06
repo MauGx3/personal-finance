@@ -146,9 +146,9 @@
                                     </div>
                                     <div class="text-end">
                                         {% for code, amount in portfolio.value_by_currency.items %}
-                                        <div class="fw-bold">{{ code }} {{ amount|floatformat:2 }}</div>
+                                            <div class="fw-bold">{{ code }} {{ amount|floatformat:2 }}</div>
                                         {% empty %}
-                                        <div class="fw-bold">&mdash;</div>
+                                            <div class="fw-bold">&mdash;</div>
                                         {% endfor %}
                                         <a href="{% url 'visualization:portfolio_detail' portfolio.id %}"
                                            class="btn btn-sm btn-outline-primary mt-1">View Details</a>
