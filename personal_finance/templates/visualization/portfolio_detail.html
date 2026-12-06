@@ -135,7 +135,11 @@
                     <p class="mb-0 opacity-75">{{ portfolio.description|default:"Investment Portfolio" }}</p>
                 </div>
                 <div class="col-md-4 text-md-end">
-                    <div class="h3 mb-1">${{ portfolio_value|floatformat:2 }}</div>
+                    {% for code, amount in portfolio.value_by_currency.items %}
+                    <div class="h3 mb-1">{{ code }} {{ amount|floatformat:2 }}</div>
+                    {% empty %}
+                    <div class="h3 mb-1">&mdash;</div>
+                    {% endfor %}
                     <div class="opacity-75">Total Portfolio Value</div>
                 </div>
             </div>
@@ -257,7 +261,7 @@
                                         <span class="fw-bold">{{ position.quantity|floatformat:2 }}</span>
                                     </div>
                                     <div class="text-end">
-                                        <div class="position-value">${{ position.current_value|floatformat:2 }}</div>
+                                        <div class="position-value">{{ position.currency }} {{ position.current_value|floatformat:2 }}</div>
                                         {% if position.total_return_percent %}
                                             <div class="position-return {% if position.total_return_percent >= 0 %}positive-return{% else %}negative-return{% endif %}">
                                                 {% if position.total_return_percent >= 0 %}+{% endif %}
@@ -269,7 +273,7 @@
                                     </div>
                                 </div>
                                 <div class="mt-2">
-                                    <small class="text-muted">Avg Cost: ${{ position.average_cost|floatformat:2 }}</small>
+                                    <small class="text-muted">Avg Cost: {{ position.currency }} {{ position.average_cost|floatformat:2 }}</small>
                                 </div>
                                 <button class="btn btn-sm btn-outline-primary mt-2 w-100"
                                         onclick="viewAssetChart({{ position.asset.id }}, '{{ position.asset.symbol }}')">

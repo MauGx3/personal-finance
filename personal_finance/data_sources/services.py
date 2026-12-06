@@ -1302,6 +1302,18 @@ class DataSourceManager:
         logger.error("All sources failed for historical data: %s", symbol)
         return []
 
+    def get_asset_info(self, symbol: str) -> Optional[Dict[str, Any]]:
+        """Company/asset details from the first routed source that has them."""
+        for source in self.sources_for(symbol):
+            try:
+                if source.is_available():
+                    info = source.get_company_info(symbol)
+                    if info:
+                        return info
+            except Exception as e:
+                logger.warning(f"Asset info from {source.name} failed: {e}")
+        return None
+
     def search_symbol(self, query: str) -> List[Dict[str, str]]:
         """Search symbols across all available sources."""
         all_results = []

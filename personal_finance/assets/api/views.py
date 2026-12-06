@@ -3,6 +3,8 @@
 from datetime import date, timedelta
 from decimal import Decimal
 
+from django.conf import settings
+from django.core.cache import cache
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import status, viewsets, permissions
@@ -58,6 +60,9 @@ try:
     from personal_finance.data_sources.services import data_source_manager
 except ImportError:
     data_source_manager = None
+
+from personal_finance.data_sources.adapter import DataSourceError
+from personal_finance.data_sources.tesouro_adapter import TesouroAdapter
 
 
 class AssetViewSet(viewsets.ModelViewSet):
@@ -436,20 +441,28 @@ class AssetViewSet(viewsets.ModelViewSet):
         asset = self.get_object()
 
         try:
-            # Get fresh data from data sources
-            price_data = data_source_manager.get_current_price(asset.symbol)
+            # Tesouro bonds are priced by bond code, everything else by ticker.
+            price_data = data_source_manager.get_current_price(asset.pricing_symbol)
 
             if price_data:
+                if price_data.metadata and "tesouro" in price_data.metadata:
+                    metadata = dict(asset.metadata or {})
+                    metadata["tesouro"] = price_data.metadata["tesouro"]
+                    asset.metadata = metadata
+                    asset.save(update_fields=["metadata"])
                 asset.update_price_data(
                     price=price_data.current_price,
+                    previous_close=price_data.previous_close,
                     volume=price_data.volume,
                     day_high=price_data.day_high,
                     day_low=price_data.day_low,
+                    market_cap=price_data.market_cap,
                     source=price_data.source,
+                    timestamp=price_data.last_updated,
                 )
 
                 # Also refresh basic asset info if available
-                asset_info = data_source_manager.get_asset_info(asset.symbol)
+                asset_info = data_source_manager.get_asset_info(asset.pricing_symbol)
                 if asset_info:
                     if asset_info.get("name"):
                         asset.name = asset_info["name"]
@@ -474,6 +487,56 @@ class AssetViewSet(viewsets.ModelViewSet):
                 {"error": "Failed to refresh data"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+    @extend_schema(
+        summary="Tesouro Direto bonds",
+        description=(
+            "Bonds available from the Tesouro Direto data provider, for picking "
+            "one to add as an asset. `external_id` is the bond code to store on "
+            "the asset. `price` is the unit price used for valuation (sell "
+            "price); rates mean different things per indexer, see `rate_type`. "
+            "Cached for TESOURO_CACHE_SECONDS."
+        ),
+    )
+    @action(detail=False, methods=["get"])
+    def tesouro_bonds(self, request: Request):
+        """List Tesouro Direto bonds with maturity, indexer and price."""
+        cache_key = "assets_api:tesouro_bonds"
+        bonds = cache.get(cache_key)
+        if bonds is None:
+            try:
+                quotes = TesouroAdapter().list_bonds()
+            except DataSourceError:
+                return Response(
+                    {"error": "Tesouro Direto bond list is unavailable right now"},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
+
+            def text(value):
+                return str(value) if value is not None else None
+
+            bonds = [
+                {
+                    "external_id": q.slug,
+                    "name": f"{q.bond_type} {q.maturity_date.year}",
+                    "bond_type": q.bond_type,
+                    "maturity_date": q.maturity_date.isoformat(),
+                    "indexer": q.indexer,
+                    "price": text(q.valuation_price),
+                    "buy_price": text(q.buy_price),
+                    "buy_rate": text(q.buy_rate),
+                    "rate_type": q.rate_type,
+                    "on_sale": q.is_on_sale,
+                    "base_date": q.base_date.isoformat(),
+                }
+                for q in sorted(quotes, key=lambda q: (q.bond_type, q.maturity_date))
+            ]
+            cache.set(
+                cache_key,
+                bonds,
+                int(getattr(settings, "TESOURO_CACHE_SECONDS", 6 * 60 * 60)),
+            )
+        return Response(bonds)
 
     @staticmethod
     def _parse_date_param(

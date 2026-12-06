@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
@@ -157,19 +158,63 @@ class Asset(models.Model):
             self.external_id = self.external_id.strip().lower()
 
     def clean(self) -> None:
+        # Imported here: data_sources depends on this app, not the reverse.
+        from personal_finance.data_sources.brapi_adapter import is_b3_ticker
+        from personal_finance.data_sources.tesouro_adapter import (
+            parse_tesouro_slug,
+        )
+
         super().clean()
         self._apply_brazilian_defaults()
+        errors = {}
         if self.is_tesouro_bond:
-            errors = {}
             if not self.external_id:
                 errors["external_id"] = (
                     "Tesouro Direto bonds need the provider bond code, "
                     "e.g. tesouro-selic-01032031."
                 )
-            if not self.maturity_date:
+            else:
+                try:
+                    _, code_maturity = parse_tesouro_slug(self.external_id)
+                except Exception:
+                    errors["external_id"] = (
+                        "Not a Tesouro Direto bond code. Expected the bond name "
+                        "and maturity, e.g. tesouro-selic-01032031."
+                    )
+                else:
+                    if self.maturity_date and self.maturity_date != code_maturity:
+                        errors["maturity_date"] = (
+                            f"Maturity does not match the bond code "
+                            f"({code_maturity.isoformat()})."
+                        )
+                    elif not self.maturity_date:
+                        self.maturity_date = code_maturity
+            if not self.maturity_date and "external_id" in errors:
                 errors["maturity_date"] = "Tesouro Direto bonds need a maturity date."
-            if errors:
-                raise ValidationError(errors)
+        elif self.exchange == self.EXCHANGE_B3 and not is_b3_ticker(self.symbol):
+            errors["symbol"] = (
+                "Not a B3 ticker. Use four letters and the share class, "
+                "e.g. PETR4, VALE3, MXRF11."
+            )
+        if errors:
+            raise ValidationError(errors)
+
+    @property
+    def is_price_stale(self) -> bool:
+        """True when the stored price is older than expected for this asset.
+
+        Tesouro prices change once per business day, so they are stale after
+        ``TESOURO_STALE_AFTER_DAYS`` (default 4, which covers a long weekend).
+        Exchange quotes are stale after 3 days. No price at all is stale.
+        """
+        if self.current_price is None or self.last_price_update is None:
+            return True
+        days = (
+            int(getattr(settings, "TESOURO_STALE_AFTER_DAYS", 4))
+            if self.is_tesouro_bond
+            else 3
+        )
+        return timezone.now() - self.last_price_update > timedelta(days=days)
 
     def save(self, *args, **kwargs):
         self._apply_brazilian_defaults()

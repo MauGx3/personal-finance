@@ -5,6 +5,7 @@ performance analysis, including risk metrics, technical indicators, and
 statistical calculations following modern portfolio theory principles.
 """
 
+from decimal import Decimal
 from loguru import logger
 from typing import Dict, List, Optional, Tuple, Union
 from datetime import date
@@ -268,9 +269,16 @@ class PerformanceAnalytics:
                     "individual_assets": {},
                 }
 
-            total_value = sum(pos.current_value for pos in positions)
+            # Weights are computed within each currency: adding USD and BRL
+            # amounts needs an exchange rate, which this service does not use.
+            currency_totals: Dict[str, Decimal] = {}
+            for pos in positions:
+                currency_totals[pos.currency] = (
+                    currency_totals.get(pos.currency, Decimal("0")) + pos.current_value
+                )
+            multi_currency = len(currency_totals) > 1
 
-            if total_value == 0:
+            if not any(currency_totals.values()):
                 return {
                     "asset_type": {},
                     "sector": {},
@@ -284,10 +292,18 @@ class PerformanceAnalytics:
                 "sector": {},
                 "currency": {},
                 "individual_assets": {},
+                "multi_currency": multi_currency,
+                "currency_values": {
+                    code: str(amount.quantize(Decimal("0.01")))
+                    for code, amount in sorted(currency_totals.items())
+                },
             }
 
             for position in positions:
-                weight = float(position.current_value / total_value * 100)
+                bucket = currency_totals[position.currency]
+                if not bucket:
+                    continue
+                weight = float(position.current_value / bucket * 100)
 
                 # Asset type allocation
                 asset_type = position.asset.asset_type
@@ -302,11 +318,12 @@ class PerformanceAnalytics:
                         allocations["sector"].get(sector, 0) + weight
                     )
 
-                # Currency allocation
-                currency = position.asset.currency
-                allocations["currency"][currency] = (
-                    allocations["currency"].get(currency, 0) + weight
-                )
+                # Currency allocation only makes sense within one currency.
+                if not multi_currency:
+                    currency = position.currency
+                    allocations["currency"][currency] = (
+                        allocations["currency"].get(currency, 0) + weight
+                    )
 
                 # Individual asset allocation
                 symbol = position.asset.symbol
