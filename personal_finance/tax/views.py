@@ -367,17 +367,24 @@ class TaxReportViewSet(viewsets.ReadOnlyModelViewSet):
                     )
                 }
             elif report_type == "irpf":
+                from .irpf_rules import SUPPORTED_FILING_YEARS, rules_for
+
                 try:
-                    reports = {
-                        "irpf": report_service.generate_irpf_report(
-                            request.user, tax_year
-                        )
-                    }
-                except ValueError as exc:
+                    rules_for(int(tax_year.year))
+                except ValueError:
                     return Response(
-                        {"error": str(exc)},
+                        {
+                            "error": "IRPF rules are not verified for this "
+                            "year",
+                            "supported_years": list(SUPPORTED_FILING_YEARS),
+                        },
                         status=status.HTTP_400_BAD_REQUEST,
                     )
+                reports = {
+                    "irpf": report_service.generate_irpf_report(
+                        request.user, tax_year
+                    )
+                }
             else:
                 return Response(
                     {"error": "Invalid report type"},

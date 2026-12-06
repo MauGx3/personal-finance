@@ -555,7 +555,7 @@ class TaxReportService:
         from .irpf_service import IrpfService
 
         logger.info(f"Generating IRPF report for tax year {tax_year.year}")
-        payload = IrpfService(user).build_payload(tax_year.year)
+        payload = IrpfService(user).build_payload(int(tax_year.year))
         tax_report, _ = TaxReport.objects.update_or_create(
             user=user,
             tax_year=tax_year,
