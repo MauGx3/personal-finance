@@ -256,3 +256,18 @@ class TestSchedule:
         assert b3["schedule"].day_of_week == {1, 2, 3, 4, 5}
         assert min(b3["schedule"].hour) >= 10
         assert tesouro["schedule"].day_of_week == {1, 2, 3, 4, 5}
+
+
+@pytest.mark.django_db
+def test_recent_fetch_skips_even_if_quote_time_is_old(user):
+    """Delayed quotes carry an old timestamp; skip by fetch time, not quote time."""
+    _held(user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3")
+    manager = MagicMock()
+    old_quote = _price("PETR4", "37.85")
+    old_quote.last_updated = dj_timezone.now() - timedelta(hours=2)
+    manager.get_current_price.return_value = old_quote
+    with patch.object(tasks, "data_source_manager", manager):
+        tasks.refresh_b3_quotes()
+        second = tasks.refresh_b3_quotes()
+    assert manager.get_current_price.call_count == 1
+    assert second["skipped"] == 1

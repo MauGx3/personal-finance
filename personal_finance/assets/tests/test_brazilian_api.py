@@ -263,3 +263,48 @@ def test_asset_list_page_shows_brl_price_and_bond_details(user):
     assert "R$" in html and "18925.53" in html
     assert "maturity 01/03/2031" in html
     assert "stale" in html
+
+
+@pytest.mark.django_db
+def test_tesouro_bonds_requires_login():
+    adapter = MagicMock()
+    with patch(
+        "personal_finance.assets.api.views.TesouroAdapter",
+        return_value=adapter,
+    ):
+        response = APIClient().get("/api/assets/tesouro_bonds/")
+    assert response.status_code in (401, 403)
+    adapter.list_bonds.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_update_asset_prices_command_prices_bonds_by_code():
+    from django.core.management import call_command
+
+    bond = Asset.objects.create(
+        symbol="SELIC31",
+        asset_type=Asset.ASSET_TESOURO,
+        external_id=SELIC,
+        maturity_date=date(2031, 3, 1),
+    )
+    manager = MagicMock()
+    manager.get_current_price.return_value = PriceData(
+        symbol=SELIC,
+        current_price=Decimal("18925.53"),
+        currency="BRL",
+        source="brapi",
+    )
+    with patch(
+        "personal_finance.assets.management.commands.update_asset_prices.data_source_manager",
+        manager,
+    ):
+        call_command(
+            "update_asset_prices",
+            "--symbols",
+            "SELIC31",
+            "--force-update",
+            verbosity=0,
+        )
+    manager.get_current_price.assert_called_with(SELIC)
+    bond.refresh_from_db()
+    assert bond.current_price == Decimal("18925.53")

@@ -502,7 +502,12 @@ class AssetViewSet(viewsets.ModelViewSet):
             "Cached for TESOURO_CACHE_SECONDS."
         ),
     )
-    @action(detail=False, methods=["get"])
+    @action(
+        detail=False,
+        methods=["get"],
+        # Each cache miss calls the provider on the owner's API quota.
+        permission_classes=[permissions.IsAuthenticated],
+    )
     def tesouro_bonds(self, request: Request):
         """List Tesouro Direto bonds with maturity, indexer and price."""
         cache_key = "assets_api:tesouro_bonds"

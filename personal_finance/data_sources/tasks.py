@@ -52,7 +52,18 @@ def _held_assets():
     ).distinct()
 
 
+def _fetched_key(asset: Asset) -> str:
+    return f"b3_quote_fetched:{asset.pk}"
+
+
 def _is_fresh(asset: Asset, max_age_seconds: int) -> bool:
+    """True if the asset was fetched (or priced) within ``max_age_seconds``.
+
+    ``last_price_update`` holds the *quote* time, which for delayed quotes is
+    older than the fetch, so the fetch time is also tracked in the cache.
+    """
+    if cache.get(_fetched_key(asset)):
+        return True
     if asset.last_price_update is None:
         return False
     return timezone.now() - asset.last_price_update < timedelta(
@@ -113,6 +124,7 @@ def refresh_b3_quotes(force: bool = False) -> dict[str, Any]:
             if price is None:
                 result["failed"] += 1
                 continue
+            cache.set(_fetched_key(asset), True, max_age)
             asset.update_price_data(
                 price=price.current_price,
                 previous_close=price.previous_close,
