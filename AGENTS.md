@@ -5,7 +5,7 @@ Comprehensive instructions for autonomous coding agents working on this reposito
 ## 1. Project Overview
 
 - **Purpose**: Personal finance web platform built on Django, offering analytics, portfolio tooling, ETL jobs, and automation scripts.
-- **Runtime**: Python 3.10/3.11 (validated in CI against both versions).
+- **Runtime**: Python 3.11 (validated in CI; 3.10 dropped because numpy 2.3.x requires ≥ 3.11).
 - **Primary stack**: Django, Celery, Channels/WebSockets, PostgreSQL (optional), Redis (for async tasks), Polars/finance utilities, pytest.
 - **Security posture**: Django 5.2.20 LTS (no known CVEs as of 2026-12-06), CodeQL scanning enabled, CI enforces dependency audits via `pip-audit`.
 
@@ -33,7 +33,7 @@ Comprehensive instructions for autonomous coding agents working on this reposito
 
 ### Prerequisites
 
-- Python 3.10 or 3.11
+- Python 3.11 or newer
 - Redis (for Celery + websockets) — optional for basic dev but required for async features
 - PostgreSQL optional (SQLite default if `DATABASE_URL` absent)
 
@@ -175,7 +175,7 @@ If adding dependencies, update `requirements.txt`, any relevant `requirements-*.
 
 ## 7. CI/CD Summary
 
-- Workflow: `.github/workflows/ci.yml` (matrix Python 3.10 & 3.11).
+- Workflow: `.github/workflows/ci.yml` (Python 3.11).
 - Steps: dependency install → flake8 lint → `python -m django check` → pytest (exit 5 tolerated) → `pip-audit` security scan.
 - Token permissions: `contents: read` (least privilege in place to satisfy CodeQL security guidance).
 - Reference spec: `spec/spec-process-cicd-ci.md` (update spec first when adjusting pipelines).

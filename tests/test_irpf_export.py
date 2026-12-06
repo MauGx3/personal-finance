@@ -7,6 +7,7 @@ To regenerate the golden files after an intended change, run:
 and review the diff of ``tests/fixtures/irpf_golden/`` before committing.
 """
 
+import importlib.util
 import io
 import os
 import zipfile
@@ -44,14 +45,14 @@ def sample_payload():
         "HGLG11": AssetInfo("HGLG11", "HGLG11", "CSHG Logística", "fii"),
     }
     trades = [
-        Trade(date(2025, 6, 2), "PETR4", "XP", "buy", D("1000"), D("10")),
-        Trade(date(2026, 2, 10), "PETR4", "XP", "sell", D("500"), D("45")),
-        Trade(date(2026, 3, 3), "HGLG11", "XP", "buy", D("10"), D("100")),
-        Trade(date(2026, 3, 3), "HGLG11", "XP", "sell", D("10"), D("90")),
+        Trade(date(2025, 6, 2), "PETR4", "XP", "buy", D(1000), D(10)),
+        Trade(date(2026, 2, 10), "PETR4", "XP", "sell", D(500), D(45)),
+        Trade(date(2026, 3, 3), "HGLG11", "XP", "buy", D(10), D(100)),
+        Trade(date(2026, 3, 3), "HGLG11", "XP", "sell", D(10), D(90)),
     ]
     incomes = [
         IncomeEvent(date(2026, 4, 1), "PETR4", "dividend", D("1234.56")),
-        IncomeEvent(date(2026, 5, 1), "PETR4", "jcp", D("500"), D("75")),
+        IncomeEvent(date(2026, 5, 1), "PETR4", "jcp", D(500), D(75)),
     ]
     return compute_irpf(2026, assets, trades, incomes)
 
@@ -94,8 +95,10 @@ def test_zip_is_deterministic_and_contains_xlsx():
     second = build_zip(payload, GENERATED_ON, include_xlsx=False)
     assert first == second
     with zipfile.ZipFile(io.BytesIO(build_zip(payload, GENERATED_ON))) as z:
-        assert "irpf-2026.xlsx" in z.namelist()
         assert "irpf-2026-darf.csv" in z.namelist()
+        # The workbook is bundled only when openpyxl is installed.
+        has_openpyxl = importlib.util.find_spec("openpyxl") is not None
+        assert ("irpf-2026.xlsx" in z.namelist()) is has_openpyxl
 
 
 def test_xlsx_has_one_sheet_per_section():
@@ -117,4 +120,4 @@ def test_xlsx_has_one_sheet_per_section():
     values = [row for row in sheet.iter_rows(values_only=True)]
     data = values[-1]
     assert data[1] == "PETR4"
-    assert D(str(data[7])) == D("5000")
+    assert D(str(data[7])) == D(5000)
