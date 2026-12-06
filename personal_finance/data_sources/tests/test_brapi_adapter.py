@@ -1,6 +1,7 @@
 """BrapiAdapter: B3 stocks and FIIs through brapi.dev (offline tests)."""
 
 import logging
+import uuid
 from datetime import date
 from decimal import Decimal
 
@@ -26,8 +27,13 @@ from personal_finance.data_sources.types import (
 
 from .brapi_fakes import FakeResponse, FakeSession, load_json
 
+# Generated per run: a fake credential, so no token-like literal lives in
+# the source for secret scanners to flag.
+FAKE_TOKEN = uuid.uuid4().hex
 
-def make_adapter(responses=None, route=None, token="secret-token", batch=1):
+
+def make_adapter(responses=None, route=None, token=None, batch=1):
+    token = FAKE_TOKEN if token is None else token
     session = FakeSession(responses=responses, route=route)
     client = BrapiClient(
         token=token, base_url="https://brapi.dev", timeout=5, session=session
@@ -92,7 +98,7 @@ class TestCurrentPrice:
         call = session.calls[0]
         assert call["url"] == "https://brapi.dev/api/v2/stocks/quote"
         assert call["params"] == {"symbols": "PETR4"}
-        assert call["headers"]["Authorization"] == "Bearer secret-token"
+        assert call["headers"]["Authorization"] == f"Bearer {FAKE_TOKEN}"
 
     def test_quote_details_for_storage(self):
         adapter, _ = make_adapter(
@@ -223,8 +229,8 @@ class TestErrors:
             pytest.raises(DataSourceError) as exc,
         ):
             adapter.get_current_price("PETR4")
-        assert "secret-token" not in caplog.text
-        assert "secret-token" not in str(exc.value)
+        assert FAKE_TOKEN not in caplog.text
+        assert FAKE_TOKEN not in str(exc.value)
 
 
 class TestHistorical:
