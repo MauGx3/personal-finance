@@ -374,7 +374,7 @@ WEBSOCKET_TIMEOUT = env.int("WEBSOCKET_TIMEOUT", default=300)
 # Brazilian market data (B3 stocks/FIIs and Tesouro Direto)
 # ------------------------------------------------------------------------------
 # See docs/spikes/brazilian-market-data-providers-spike.md.
-# brapi.dev API token. Optional: a few tickers (e.g. PETR4, MXRF11) answer
+# brapi.dev API token. Optional: a few tickers (PETR4, MGLU3, VALE3, ITUB4) answer
 # without one, but real use needs a key from https://brapi.dev/dashboard.
 BRAPI_API_KEY = env("BRAPI_API_KEY", default="")
 BRAPI_BASE_URL = env("BRAPI_BASE_URL", default="https://brapi.dev")

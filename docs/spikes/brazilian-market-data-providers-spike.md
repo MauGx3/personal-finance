@@ -16,12 +16,21 @@ happens when prices are stored.
 
 ## What was checked
 
-Checked against brapi's published OpenAPI document (`https://brapi.dev/openapi.json`)
-and the Tesouro Transparente dataset page on 2026-12-06. A live call from the
-development container was not possible (outbound network blocked), so the
-adapters are tested against payloads shaped exactly like the documented
-schemas. **Re-run the opt-in live test (`BRAPI_LIVE_TESTS=1`) before relying
-on production data.**
+Checked on 2026-12-06 against brapi's published OpenAPI document
+(`https://brapi.dev/openapi.json`), the Tesouro Transparente dataset page, and
+live keyless calls to `/api/v2/stocks/quote?symbols=PETR4`,
+`/api/v2/stocks/historical?symbols=PETR4&range=5d` and
+`/api/v2/treasury/indicators?symbols=tesouro-selic-01032031`. The live
+responses matched the documented schemas and the test fixtures field for
+field.
+
+- Without a token, only PETR4, MGLU3, VALE3 and ITUB4 work; other tickers
+  (MXRF11 included) answer HTTP 401 `MISSING_TOKEN`. The Tesouro endpoint
+  answered without a token.
+- History bars are stamped at midnight São Paulo time (e.g. `1796353200` =
+  2026-12-04 03:00 UTC), so the UTC calendar date is the trading day.
+
+The opt-in live test (`BRAPI_LIVE_TESTS=1`) repeats these checks.
 
 ### brapi.dev
 

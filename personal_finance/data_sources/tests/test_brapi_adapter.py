@@ -202,9 +202,10 @@ class TestHistorical:
         assert session.calls[0]["params"]["range"] == "5d"
         assert session.calls[0]["params"]["interval"] == "1d"
         # The bar with a null close is skipped.
+        # brapi stamps bars at midnight Sao Paulo time (03:00 UTC).
         assert [p.date for p in series.data_points] == [
-            date(2025, 12, 4),
-            date(2025, 12, 5),
+            date(2026, 12, 3),
+            date(2026, 12, 4),
         ]
         assert series.data_points[-1].close_price == Decimal("9.73")
 
