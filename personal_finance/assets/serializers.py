@@ -41,6 +41,8 @@ class AssetListSerializer(serializers.ModelSerializer):
             "exchange",
             "last_price_update",
             "is_tradeable",
+            "maturity_date",
+            "indexer",
         ]
 
 
@@ -86,6 +88,9 @@ class AssetDetailSerializer(serializers.ModelSerializer):
             "price_change",
             "price_change_percentage",
             "is_stock_like",
+            "external_id",
+            "maturity_date",
+            "indexer",
         ]
         read_only_fields = [
             "created",
@@ -115,6 +120,9 @@ class AssetCreateUpdateSerializer(serializers.ModelSerializer):
             "is_tradeable",
             "is_active",
             "metadata",
+            "external_id",
+            "maturity_date",
+            "indexer",
         ]
 
     def validate_symbol(self, value):
