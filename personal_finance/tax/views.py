@@ -366,6 +366,25 @@ class TaxReportViewSet(viewsets.ReadOnlyModelViewSet):
                         request.user, tax_year
                     )
                 }
+            elif report_type == "irpf":
+                from .irpf_rules import SUPPORTED_FILING_YEARS, rules_for
+
+                try:
+                    rules_for(int(tax_year.year))
+                except ValueError:
+                    return Response(
+                        {
+                            "error": "IRPF rules are not verified for this "
+                            "year",
+                            "supported_years": list(SUPPORTED_FILING_YEARS),
+                        },
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                reports = {
+                    "irpf": report_service.generate_irpf_report(
+                        request.user, tax_year
+                    )
+                }
             else:
                 return Response(
                     {"error": "Invalid report type"},
@@ -392,6 +411,53 @@ class TaxReportViewSet(viewsets.ReadOnlyModelViewSet):
                 {"error": "Failed to generate reports"},
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
+
+    @action(detail=True, methods=["get"], url_path="download")
+    def download(self, request, pk=None):
+        """Download an IRPF report as a zip of CSVs (+ XLSX) or an XLSX.
+
+        Query parameter ``file_format``: ``zip`` (default) or ``xlsx``.
+        ``get_object`` is scoped to the requesting user's reports, so
+        another user's report returns 404.
+        """
+        from django.http import HttpResponse
+
+        from .irpf_export import build_xlsx, build_zip
+
+        report = self.get_object()
+        if report.report_type != "irpf":
+            return Response(
+                {"error": "Download is only available for IRPF reports"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        file_format = request.query_params.get("file_format", "zip")
+        generated_on = report.generated_date.date()
+        year = report.tax_year.year
+        if file_format == "xlsx":
+            try:
+                content = build_xlsx(report.report_data, generated_on)
+            except ImportError:
+                return Response(
+                    {"error": "XLSX export needs openpyxl installed"},
+                    status=status.HTTP_501_NOT_IMPLEMENTED,
+                )
+            content_type = (
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            )
+            filename = f"irpf-{year}.xlsx"
+        elif file_format == "zip":
+            content = build_zip(report.report_data, generated_on)
+            content_type = "application/zip"
+            filename = f"irpf-{year}.zip"
+        else:
+            return Response(
+                {"error": "file_format must be zip or xlsx"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        response = HttpResponse(content, content_type=content_type)
+        response["Content-Disposition"] = f'attachment; filename="{filename}"'
+        return response
 
 
 class TaxAnalyticsViewSet(viewsets.ViewSet):

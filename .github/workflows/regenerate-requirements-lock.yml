@@ -8,7 +8,7 @@ permissions:
 
 jobs:
   regen-lock:
-    name: Regenerate requirements.lock (Python 3.10)
+    name: Regenerate requirements.lock (Python 3.11)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -16,10 +16,10 @@ jobs:
         with:
           persist-credentials: true
 
-      - name: Set up Python 3.10
+      - name: Set up Python 3.11
         uses: actions/setup-python@v6
         with:
-          python-version: '3.10'
+          python-version: '3.11'
 
       - name: Create venv and upgrade pip
         run: |
@@ -56,5 +56,5 @@ jobs:
             exit 0
           fi
           git add requirements.lock
-          git commit -m "feat(deps): regenerate requirements.lock using Python 3.10"
+          git commit -m "feat(deps): regenerate requirements.lock using Python 3.11"
           git push

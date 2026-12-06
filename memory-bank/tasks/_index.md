@@ -5,6 +5,8 @@
 - [TASK002] Open PR for Portainer deploy artifacts - PR created, awaiting reviewers/labels and CI
 - [TASK006] Rationalize test suite coverage - Legacy suites skipped, analytics metrics module + docs/tests landed, full pytest run green
 
+- [TASK007] IRPF tax report export (idea #16) - Engine, exporters, API and command on branch feat/irpf-export; targets 2026 income, independent of idea #15 (B3 integration)
+
 ## Pending
 
 - [TASK003] Implement robust data source service (yfinance) - Replace placeholder implementations in `personal_finance/data_sources/services.py` and add tests

@@ -57,7 +57,7 @@ deployments.
 
 ### Prerequisites
 
-- Python 3.10 – 3.13 with `pip`
+- Python 3.11 – 3.13 with `pip`
 - PostgreSQL (optional; falls back to SQLite)
 - Redis (required for Celery, optional for simple local runs)
 - Docker + Docker Compose (optional, but recommended for parity)

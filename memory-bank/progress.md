@@ -21,10 +21,13 @@ Last updated: 2025-09-28
 - Active focus on deployment readiness and core data services.
 - Portainer PR created (per task log) and awaiting labels/reviewers.
 
+- IRPF export for Brazilian income tax (TASK007): `report_type="irpf"`, `generate_irpf_reports` command, CSV/XLSX workbook. Built independently of idea #15 (B3 integration); richer once that lands.
+
 ## Known issues
 
 - Network-dependent tests must be avoided; need fixture strategy for market data.
 - Ensure Decimal usage for monetary fields across services to avoid float drift.
+- Tax app: migrations out of sync with models; `calculate_taxes`, `generate_tax_reports` and `identify_loss_harvesting` commands have syntax errors; Schedule D generation fails to store dates in its JSON field.
 
 ## Next steps
 

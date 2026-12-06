@@ -17,13 +17,13 @@ Trigger Events:
 
 - pull_request
 
-Target Environments: CI runner pool (Linux/ubuntu), matrixed Python interpreters (3.10, 3.11).
+Target Environments: CI runner pool (Linux/ubuntu), Python 3.11 (3.10 dropped: pinned numpy 2.3.x requires Python ≥ 3.11).
 
 ## Execution Flow Diagram
 
 ```mermaid
 graph TD
-    A[push / pull_request] --> B[Test job (matrix: py 3.10,3.11)]
+    A[push / pull_request] --> B[Test job (matrix: py 3.11)]
     B --> C[Security audit: pip-audit]
     style A fill:#e1f5fe
     style C fill:#e8f5e8
@@ -33,7 +33,7 @@ graph TD
 
 | Job Name | Purpose | Dependencies | Execution Context | Security Permissions |
 |----------|---------|--------------|-------------------|---------------------|
-| test | Install dependencies, run focused lint, run test suite under 2 Python versions | none (triggered directly) | ubuntu-latest, matrix python 3.10 & 3.11 | contents: read |
+| test | Install dependencies, run focused lint, run test suite under Python 3.11 | none (triggered directly) | ubuntu-latest, matrix python 3.11 | contents: read |
 | security-audit | Run dependency security scan via pip-audit | needs: test | ubuntu-latest, python 3.11 | contents: read |
 
 ## Requirements Matrix
@@ -103,7 +103,7 @@ Job outputs: none persisted as artifacts by the workflow. The workflow emits log
 
 ### Environmental Constraints
 
-- Runner Requirements: Linux (ubuntu-latest) with Python 3.10/3.11 available via setup action.
+- Runner Requirements: Linux (ubuntu-latest) with Python 3.11 available via setup action.
 
 - Network Access: Access to PyPI to install packages; access to pip-audit feeds as required.
 
@@ -222,8 +222,13 @@ Version History
 
 | Version | Date | Changes | Author |
 |---------|------|---------|--------|
+| 1.2 | 2026-12-06 | Dropped Python 3.10 from the test matrix (numpy 2.3.x needs ≥ 3.11); documented the PR pytest collect check (`poc-pytest-collect-check.yml`), which now installs pytest and pytest-django before counting collected tests | Claude (PR #205) |
 | 1.1 | 2025-09-28 | Updated security requirements to reflect implemented GITHUB_TOKEN permissions and added rationale section documenting security enhancements | DevOps Team |
 | 1.0 | 2025-09-23 | Initial specification extracted from `.github/workflows/ci.yml` | DevOps Team |
+
+## Related Workflow: PR pytest collect check
+
+`.github/workflows/poc-pytest-collect-check.yml` runs on pull requests with Python 3.11. It installs `requirements.txt` with `constraints.txt`, then `pytest` and `pytest-django` (pinned as in `requirements/local.txt`), and fails if `pytest --collect-only -q` collects nothing. Without the pytest install the step could not run pytest and always counted 0 tests.
 
 ## Related Specifications
 
