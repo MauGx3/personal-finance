@@ -43,7 +43,7 @@ from decimal import ROUND_HALF_UP, Decimal
 
 from . import irpf_rules as r
 
-ZERO = Decimal("0")
+ZERO = Decimal(0)
 CENT = Decimal("0.01")
 QTY = Decimal("0.00000001")
 
@@ -305,8 +305,7 @@ class IrpfEngine:
     def _apurate(self) -> dict:
         months = sorted(self._months)
         start = months[0] if months else (self.year, 1)
-        if start > (self.year, 1):
-            start = (self.year, 1)
+        start = min(start, (self.year, 1))
         carry = {
             r.CATEGORY_COMMON: ZERO,
             r.CATEGORY_DAY_TRADE: ZERO,

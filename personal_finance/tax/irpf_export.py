@@ -147,26 +147,34 @@ SECTIONS = [
 CHECKLIST = [
     (
         "Bens e Direitos",
-        "Um item por ativo, com o grupo-código da planilha. Informe a "
-        "situação em 31/12 pelo custo de aquisição, nunca pelo valor de "
-        "mercado, e copie a discriminação.",
+        (
+            "Um item por ativo, com o grupo-código da planilha. Informe a "
+            "situação em 31/12 pelo custo de aquisição, nunca pelo valor de "
+            "mercado, e copie a discriminação."
+        ),
     ),
     (
         "Rendimentos Isentos e Não Tributáveis",
-        "Código 09 para dividendos, um lançamento por fonte pagadora; "
-        "código 20 para o total de ganhos isentos em ações; rendimentos de "
-        "FII no código indicado na planilha.",
+        (
+            "Código 09 para dividendos, um lançamento por fonte pagadora; "
+            "código 20 para o total de ganhos isentos em ações; rendimentos de "
+            "FII no código indicado na planilha."
+        ),
     ),
     (
         "Rendimentos Sujeitos à Tributação Exclusiva/Definitiva",
-        "Código 10 para JCP, pelo valor líquido do informe da empresa ou "
-        "da corretora. Valores marcados como estimados devem ser trocados "
-        "pelos do informe.",
+        (
+            "Código 10 para JCP, pelo valor líquido do informe da empresa ou "
+            "da corretora. Valores marcados como estimados devem ser trocados "
+            "pelos do informe."
+        ),
     ),
     (
         "Renda Variável - Operações Comuns/Day-Trade",
-        "Preencha mês a mês o resultado, o prejuízo a compensar, o IRRF e o "
-        "imposto pago, usando a aba Renda Variável e a aba DARF.",
+        (
+            "Preencha mês a mês o resultado, o prejuízo a compensar, o IRRF e o "
+            "imposto pago, usando a aba Renda Variável e a aba DARF."
+        ),
     ),
     (
         "Renda Variável - Operações em FII ou Fiagro",
@@ -174,14 +182,18 @@ CHECKLIST = [
     ),
     (
         "Imposto Pago/Retido",
-        "O IRRF não compensado durante o ano aparece no resumo; confirme o "
-        "valor nas notas de corretagem antes de informar.",
+        (
+            "O IRRF não compensado durante o ano aparece no resumo; confirme o "
+            "valor nas notas de corretagem antes de informar."
+        ),
     ),
     (
         "Dividendos acima de R$ 50 mil (Lei 15.270/2025)",
-        "Se houver linhas na aba Retenção Dividendos, confira o IRRF de 10% "
-        "no informe da empresa; ele entra no cálculo do imposto mínimo "
-        "(IRPFM) da declaração.",
+        (
+            "Se houver linhas na aba Retenção Dividendos, confira o IRRF de 10% "
+            "no informe da empresa; ele entra no cálculo do imposto mínimo "
+            "(IRPFM) da declaração."
+        ),
     ),
 ]
 

@@ -99,7 +99,7 @@ class TestAverageCost:
     def test_split_adds_shares_without_changing_total_cost(self):
         trades = [
             buy(date(2026, 1, 5), "ITUB4", "100", "30"),
-            Trade(date(2026, 2, 1), "ITUB4", "XP", "split", D("100")),
+            Trade(date(2026, 2, 1), "ITUB4", "XP", "split", D(100)),
         ]
         row = bens(compute_irpf(2026, ASSETS, trades), "ITUB4")
         assert row["quantity_current"] == "200"
@@ -289,7 +289,7 @@ class TestFiiAndDarf:
 class TestIncome:
     def test_dividend_withholding_applies_to_whole_amount_over_50000(self):
         incomes = [
-            IncomeEvent(date(2026, 3, 5), "PETR4", "dividend", D("50000")),
+            IncomeEvent(date(2026, 3, 5), "PETR4", "dividend", D(50000)),
             IncomeEvent(date(2026, 4, 5), "PETR4", "dividend", D("50000.01")),
         ]
         payload = compute_irpf(2026, ASSETS, [], incomes)
@@ -300,15 +300,15 @@ class TestIncome:
 
     def test_no_dividend_withholding_before_2026(self):
         incomes = [
-            IncomeEvent(date(2025, 4, 5), "PETR4", "dividend", D("60000")),
+            IncomeEvent(date(2025, 4, 5), "PETR4", "dividend", D(60000)),
         ]
         payload = compute_irpf(2025, ASSETS, [], incomes)
         assert payload["dividend_withholding"] == []
 
     def test_jcp_goes_to_exclusive_taxation_net_of_irrf(self):
         incomes = [
-            IncomeEvent(date(2026, 6, 1), "ITUB4", "jcp", D("1000"), D("150")),
-            IncomeEvent(date(2026, 7, 1), "BBAS3", "jcp", D("200")),
+            IncomeEvent(date(2026, 6, 1), "ITUB4", "jcp", D(1000), D(150)),
+            IncomeEvent(date(2026, 7, 1), "BBAS3", "jcp", D(200)),
         ]
         payload = compute_irpf(2026, ASSETS, [], incomes)
         by_symbol = {
@@ -322,7 +322,7 @@ class TestIncome:
 
     def test_fii_income_is_exempt(self):
         incomes = [
-            IncomeEvent(date(2026, 6, 1), "HGLG11", "fii_income", D("80"))
+            IncomeEvent(date(2026, 6, 1), "HGLG11", "fii_income", D(80))
         ]
         payload = compute_irpf(2026, ASSETS, [], incomes)
         assert payload["rendimentos_isentos"][0]["code"] == "26"
