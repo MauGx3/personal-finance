@@ -370,6 +370,32 @@ REALTIME_CACHE_TIMEOUT = env.int("REALTIME_CACHE_TIMEOUT", default=300)
 
 # WebSocket connection timeout in seconds
 WEBSOCKET_TIMEOUT = env.int("WEBSOCKET_TIMEOUT", default=300)
+
+# Brazilian market data (B3 stocks/FIIs and Tesouro Direto)
+# ------------------------------------------------------------------------------
+# See docs/spikes/brazilian-market-data-providers-spike.md.
+# brapi.dev API token. Optional: a few tickers (e.g. PETR4, MXRF11) answer
+# without one, but real use needs a key from https://brapi.dev/dashboard.
+BRAPI_API_KEY = env("BRAPI_API_KEY", default="")
+BRAPI_BASE_URL = env("BRAPI_BASE_URL", default="https://brapi.dev")
+BRAPI_TIMEOUT_SECONDS = env.int("BRAPI_TIMEOUT_SECONDS", default=10)
+# Tickers per quote request. The free plan allows 1; raise it on paid plans.
+BRAPI_MAX_SYMBOLS_PER_REQUEST = env.int("BRAPI_MAX_SYMBOLS_PER_REQUEST", default=1)
+# How long a B3 quote is reused before asking brapi again (saves quota).
+BRAPI_QUOTE_CACHE_SECONDS = env.int("BRAPI_QUOTE_CACHE_SECONDS", default=900)
+# Tesouro Direto prices change once per business day.
+TESOURO_CACHE_SECONDS = env.int("TESOURO_CACHE_SECONDS", default=6 * 60 * 60)
+# Official Tesouro Transparente CSV, used only when brapi is unavailable.
+TESOURO_CSV_URL = env(
+    "TESOURO_CSV_URL",
+    default=(
+        "https://www.tesourotransparente.gov.br/ckan/dataset/"
+        "df56aa42-484a-4a59-8184-7676580c81e3/resource/"
+        "796d2059-14e9-44e3-80c9-2d9e30b405c1/download/precotaxatesourodireto.csv"
+    ),
+)
+# Tesouro prices older than this many days are flagged as stale in the API.
+TESOURO_STALE_AFTER_DAYS = env.int("TESOURO_STALE_AFTER_DAYS", default=4)
 # django-rest-framework
 # -------------------------------------------------------------------------------
 # django-rest-framework - https://www.django-rest-framework.org/api-guide/settings/
