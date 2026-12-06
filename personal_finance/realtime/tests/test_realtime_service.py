@@ -243,13 +243,29 @@ class TestRealtimeService:
         def test_callback(price_point):
             callback_calls.append(price_point)
 
-        await service.subscribe(["AAPL"], test_callback)
-        await service.start()
+        # Stub the price source: the test must not depend on network access
+        # (it used to pass only because a placeholder source invented prices).
+        from decimal import Decimal
+        from unittest.mock import MagicMock, patch
 
-        # Wait for at least one polling cycle
-        await asyncio.sleep(0.2)
+        from personal_finance.data_sources.services import PriceData
 
-        await service.stop()
+        fake_manager = MagicMock()
+        fake_manager.get_current_price.return_value = PriceData(
+            symbol="AAPL", current_price=Decimal("190.00"), currency="USD"
+        )
+
+        with patch(
+            "personal_finance.realtime.services.data_source_manager",
+            fake_manager,
+        ):
+            await service.subscribe(["AAPL"], test_callback)
+            await service.start()
+
+            # Wait for at least one polling cycle
+            await asyncio.sleep(0.2)
+
+            await service.stop()
 
         # Should have received at least one update
         assert len(callback_calls) >= 1

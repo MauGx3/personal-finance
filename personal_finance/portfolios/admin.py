@@ -48,10 +48,16 @@ class PortfolioAdmin(admin.ModelAdmin):
     @admin.display(description="Total Value")
     def total_value_display(self, obj):
         """Display formatted total portfolio value."""
-        value = obj.total_value
-        if value:
-            return format_html("<strong>${:,.2f}</strong>", value)
-        return "-"
+        totals = obj.value_by_currency()
+        if not totals:
+            return "-"
+        # One line per currency; amounts in different currencies are not added.
+        return format_html(
+            "<strong>{}</strong>",
+            " + ".join(
+                f"{code} {amount:,.2f}" for code, amount in totals.items()
+            ),
+        )
 
     @admin.display(description="Total Return")
     def total_return_display(self, obj):

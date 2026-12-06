@@ -79,13 +79,19 @@ if PriceHistoryViewSet:
 
 # Portfolio management (new comprehensive system)
 if PortfolioViewSet:
-    router.register("portfolios", PortfolioViewSet)
+    router.register("portfolios", PortfolioViewSet, basename="portfolios")
 if PositionViewSet:
-    router.register("positions", PositionViewSet)
+    router.register("positions", PositionViewSet, basename="positions")
 if TransactionViewSet:
-    router.register("transactions", TransactionViewSet)
+    router.register(
+        "transactions", TransactionViewSet, basename="transactions"
+    )
 if PortfolioSnapshotViewSet:
-    router.register("portfolio-snapshots", PortfolioSnapshotViewSet)
+    router.register(
+        "portfolio-snapshots",
+        PortfolioSnapshotViewSet,
+        basename="portfolio-snapshots",
+    )
 
 # Legacy endpoints for backward compatibility
 router.register("legacy-portfolios", LegacyPortfolioViewSet)

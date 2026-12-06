@@ -51,49 +51,89 @@ class Portfolio(TimestampedModel):
     def __str__(self) -> str:
         return f"{self.user.username} - {self.name}"
 
+    # -- valuation ------------------------------------------------------
+    #
+    # Amounts are only added within one currency. A portfolio holding, say,
+    # US stocks (USD) and B3 stocks or Tesouro bonds (BRL) has no single
+    # total: `total_value` and the returns derived from it are None, and
+    # `value_by_currency()` / `cost_basis_by_currency()` give the subtotals.
+    # Conversion to a display currency is a presentation concern.
+
+    def _active_positions(self):
+        return self.positions.filter(is_active=True).select_related("asset")
+
+    def value_by_currency(self) -> dict[str, Decimal]:
+        """Current market value per currency code."""
+        totals: dict[str, Decimal] = {}
+        for position in self._active_positions():
+            totals[position.currency] = (
+                totals.get(position.currency, Decimal("0"))
+                + position.current_value
+            )
+        return dict(sorted(totals.items()))
+
+    def cost_basis_by_currency(self) -> dict[str, Decimal]:
+        """Amount invested per currency code."""
+        totals: dict[str, Decimal] = {}
+        for position in self._active_positions():
+            totals[position.currency] = (
+                totals.get(position.currency, Decimal("0"))
+                + position.total_cost_basis
+            )
+        return dict(sorted(totals.items()))
+
     @property
-    def total_value(self) -> Decimal:
-        """Calculate current total portfolio value.
+    def base_currency(self) -> Optional[str]:
+        """The portfolio's currency if all positions share one, else None."""
+        currencies = {
+            position.currency for position in self._active_positions()
+        }
+        return currencies.pop() if len(currencies) == 1 else None
+
+    @property
+    def is_multi_currency(self) -> bool:
+        return len({p.currency for p in self._active_positions()}) > 1
+
+    @staticmethod
+    def _single(totals: dict[str, Decimal]) -> Optional[Decimal]:
+        if not totals:
+            return Decimal("0")
+        if len(totals) > 1:
+            return None
+        return next(iter(totals.values()))
+
+    @property
+    def total_value(self) -> Optional[Decimal]:
+        """Current market value, or None if positions span several currencies.
 
         Returns:
-            Current market value of all positions in the portfolio.
+            Market value in the portfolio's single currency, ``Decimal("0")``
+            for an empty portfolio, or None for a multi-currency portfolio
+            (use :meth:`value_by_currency`).
         """
-        return sum(
-            position.current_value
-            for position in self.positions.filter(is_active=True)
-        )
+        return self._single(self.value_by_currency())
 
     @property
-    def total_cost_basis(self) -> Decimal:
-        """Calculate total cost basis of portfolio.
-
-        Returns:
-            Total amount invested (cost basis) across all positions.
-        """
-        return sum(
-            position.total_cost_basis
-            for position in self.positions.filter(is_active=True)
-        )
+    def total_cost_basis(self) -> Optional[Decimal]:
+        """Total amount invested, or None for a multi-currency portfolio."""
+        return self._single(self.cost_basis_by_currency())
 
     @property
-    def total_return(self) -> Decimal:
-        """Calculate total portfolio return.
-
-        Returns:
-            Absolute dollar return (current value - cost basis).
-        """
-        return self.total_value - self.total_cost_basis
+    def total_return(self) -> Optional[Decimal]:
+        """Current value minus cost basis, in the portfolio's currency."""
+        value, cost = self.total_value, self.total_cost_basis
+        if value is None or cost is None:
+            return None
+        return value - cost
 
     @property
     def total_return_percentage(self) -> Optional[Decimal]:
-        """Calculate percentage return of portfolio.
-
-        Returns:
-            Percentage return or None if cost basis is zero.
-        """
-        if self.total_cost_basis == 0:
+        """Percentage return, or None if cost basis is zero or currencies mix."""
+        cost = self.total_cost_basis
+        total_return = self.total_return
+        if not cost or total_return is None:
             return None
-        return (self.total_return / self.total_cost_basis) * 100
+        return (total_return / cost) * 100
 
 
 class Position(TimestampedModel):
@@ -143,6 +183,11 @@ class Position(TimestampedModel):
 
     def __str__(self) -> str:
         return f"{self.portfolio.name} - {self.asset.symbol} ({self.quantity})"
+
+    @property
+    def currency(self) -> str:
+        """Currency of this position: its asset's currency (blank means USD)."""
+        return (self.asset.currency or "USD").upper()
 
     @property
     def total_cost_basis(self) -> Decimal:
@@ -279,7 +324,7 @@ class Transaction(TimestampedModel):
     def __str__(self) -> str:
         return (
             f"{self.transaction_type} {self.quantity} "
-            f"{self.position.asset.symbol} @ ${self.price}"
+            f"{self.position.asset.symbol} @ {self.price} {self.position.currency}"
         )
 
     @property
@@ -335,7 +380,7 @@ class PortfolioSnapshot(TimestampedModel):
         unique_together = ["portfolio", "snapshot_date"]
 
     def __str__(self) -> str:
-        return f"{self.portfolio.name} - {self.snapshot_date} (${self.total_value})"
+        return f"{self.portfolio.name} - {self.snapshot_date} ({self.total_value})"
 
     @property
     def total_return(self) -> Decimal:

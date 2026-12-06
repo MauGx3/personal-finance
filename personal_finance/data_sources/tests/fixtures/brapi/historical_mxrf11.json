@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "requestedSymbol": "MXRF11",
+      "symbol": "MXRF11",
+      "changed": false,
+      "data": {
+        "usedInterval": "1d",
+        "usedRange": "5d",
+        "historicalDataPrice": [
+          {"date": 1796353200, "open": 9.71, "high": 9.75, "low": 9.68, "close": 9.73, "volume": 2100000, "adjustedClose": 9.73},
+          {"date": 1796266800, "open": 9.69, "high": 9.72, "low": 9.65, "close": 9.7, "volume": 1900000, "adjustedClose": 9.7},
+          {"date": 1796180400, "open": 9.66, "high": 9.7, "low": 9.6, "close": null, "volume": null, "adjustedClose": null}
+        ]
+      }
+    }
+  ],
+  "requestedAt": "2026-12-05T12:00:00.000Z",
+  "took": 20
+}

@@ -251,8 +251,23 @@ def dashboard_summary_api(request: HttpRequest) -> JsonResponse:
         user = request.user
         portfolios = Portfolio.objects.filter(user=user, is_active=True)
 
-        # Calculate summary statistics
-        total_value = sum(portfolio.total_value for portfolio in portfolios)
+        # Value per currency: USD and BRL holdings are never added together.
+        value_by_currency = {}
+        for portfolio in portfolios:
+            for code, amount in portfolio.value_by_currency().items():
+                value_by_currency[code] = (
+                    value_by_currency.get(code, 0) + amount
+                )
+        single_currency = (
+            next(iter(value_by_currency))
+            if len(value_by_currency) == 1
+            else None
+        )
+        total_value = (
+            value_by_currency[single_currency]
+            if single_currency
+            else (0 if not value_by_currency else None)
+        )
         total_positions = sum(
             portfolio.positions.filter(is_active=True).count()
             for portfolio in portfolios
@@ -262,7 +277,7 @@ def dashboard_summary_api(request: HttpRequest) -> JsonResponse:
         top_performers = []
         for portfolio in portfolios:
             for position in portfolio.positions.filter(is_active=True):
-                return_pct = position.total_return_percent
+                return_pct = position.unrealized_return_percentage
                 if return_pct is not None:
                     top_performers.append(
                         {
@@ -279,7 +294,14 @@ def dashboard_summary_api(request: HttpRequest) -> JsonResponse:
 
         summary_data = {
             "total_portfolios": portfolios.count(),
-            "total_value": float(total_value),
+            "total_value": float(total_value)
+            if total_value is not None
+            else None,
+            "currency": single_currency,
+            "value_by_currency": {
+                code: float(amount)
+                for code, amount in sorted(value_by_currency.items())
+            },
             "total_positions": total_positions,
             "top_performers": top_performers,
             "last_updated": timezone.now().isoformat(),

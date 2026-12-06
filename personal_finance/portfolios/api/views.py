@@ -158,15 +158,22 @@ class PortfolioViewSet(viewsets.ModelViewSet):
         group_by = request.query_params.get("group_by", "individual")
 
         try:
-            positions = portfolio.positions.filter(
-                is_active=True
-            ).select_related("asset")
-            total_value = portfolio.total_value
+            positions = list(
+                portfolio.positions.filter(is_active=True).select_related(
+                    "asset"
+                )
+            )
+            # Percentages are shares of the value held in the same currency,
+            # so USD and BRL amounts are never added together.
+            currency_totals = portfolio.value_by_currency()
+
+            def share(value, currency):
+                total = currency_totals.get(currency) or Decimal("0")
+                return (value / total * 100) if total > 0 else Decimal("0")
 
             allocation_data = []
 
             if group_by == "individual":
-                # Individual asset allocation
                 for position in positions:
                     if position.current_value > 0:
                         allocation_data.append(
@@ -176,12 +183,11 @@ class PortfolioViewSet(viewsets.ModelViewSet):
                                 or position.asset.symbol,
                                 "asset_type": position.asset.asset_type,
                                 "sector": position.asset.sector or "Unknown",
+                                "currency": position.currency,
                                 "value": position.current_value,
-                                "percentage": (
-                                    position.current_value / total_value * 100
-                                )
-                                if total_value > 0
-                                else Decimal("0"),
+                                "percentage": share(
+                                    position.current_value, position.currency
+                                ),
                                 "quantity": position.quantity,
                                 "average_cost": position.average_cost,
                                 "current_price": position.asset.current_price
@@ -192,72 +198,43 @@ class PortfolioViewSet(viewsets.ModelViewSet):
                             }
                         )
 
-            elif group_by == "asset_type":
-                # Group by asset type
-                type_groups = {}
+            elif group_by in ("asset_type", "sector"):
+                groups = {}
                 for position in positions:
-                    asset_type = position.asset.asset_type
-                    if asset_type not in type_groups:
-                        type_groups[asset_type] = {
+                    if group_by == "asset_type":
+                        label = position.asset.asset_type
+                    else:
+                        label = position.asset.sector or "Unknown"
+                    key = (label, position.currency)
+                    group = groups.setdefault(
+                        key,
+                        {
                             "value": Decimal("0"),
                             "unrealized_return": Decimal("0"),
                             "count": 0,
-                        }
-                    type_groups[asset_type]["value"] += position.current_value
-                    type_groups[asset_type]["unrealized_return"] += (
-                        position.unrealized_gain_loss
+                        },
                     )
-                    type_groups[asset_type]["count"] += 1
+                    group["value"] += position.current_value
+                    group["unrealized_return"] += position.unrealized_gain_loss
+                    group["count"] += 1
 
-                for asset_type, data in type_groups.items():
+                for (label, currency), data in groups.items():
+                    if group_by == "asset_type":
+                        symbol = label
+                        name = dict(Asset.ASSET_TYPE_CHOICES).get(label, label)
+                        asset_type, sector = label, "Multiple"
+                    else:
+                        symbol = label.upper().replace(" ", "_")
+                        name, asset_type, sector = label, "SECTOR", label
                     allocation_data.append(
                         {
-                            "asset_symbol": asset_type,
-                            "asset_name": dict(Asset.ASSET_TYPE_CHOICES).get(
-                                asset_type, asset_type
-                            ),
+                            "asset_symbol": symbol,
+                            "asset_name": name,
                             "asset_type": asset_type,
-                            "sector": "Multiple",
-                            "value": data["value"],
-                            "percentage": (data["value"] / total_value * 100)
-                            if total_value > 0
-                            else Decimal("0"),
-                            "quantity": data["count"],
-                            "average_cost": Decimal("0"),
-                            "current_price": Decimal("0"),
-                            "unrealized_return": data["unrealized_return"],
-                            "unrealized_return_percentage": Decimal("0"),
-                        }
-                    )
-
-            elif group_by == "sector":
-                # Group by sector
-                sector_groups = {}
-                for position in positions:
-                    sector = position.asset.sector or "Unknown"
-                    if sector not in sector_groups:
-                        sector_groups[sector] = {
-                            "value": Decimal("0"),
-                            "unrealized_return": Decimal("0"),
-                            "count": 0,
-                        }
-                    sector_groups[sector]["value"] += position.current_value
-                    sector_groups[sector]["unrealized_return"] += (
-                        position.unrealized_gain_loss
-                    )
-                    sector_groups[sector]["count"] += 1
-
-                for sector, data in sector_groups.items():
-                    allocation_data.append(
-                        {
-                            "asset_symbol": sector.upper().replace(" ", "_"),
-                            "asset_name": sector,
-                            "asset_type": "SECTOR",
                             "sector": sector,
+                            "currency": currency,
                             "value": data["value"],
-                            "percentage": (data["value"] / total_value * 100)
-                            if total_value > 0
-                            else Decimal("0"),
+                            "percentage": share(data["value"], currency),
                             "quantity": data["count"],
                             "average_cost": Decimal("0"),
                             "current_price": Decimal("0"),

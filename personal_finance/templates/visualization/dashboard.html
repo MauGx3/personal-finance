@@ -107,7 +107,7 @@
         <div class="row" id="summary-metrics">
             <div class="col-lg-3 col-md-6">
                 <div class="metric-card">
-                    <div class="metric-value" id="total-value">$0.00</div>
+                    <div class="metric-value" id="total-value">0.00</div>
                     <div class="metric-label">Total Portfolio Value</div>
                 </div>
             </div>
@@ -145,7 +145,11 @@
                                         <small class="text-muted">{{ portfolio.description|default:"No description" }}</small>
                                     </div>
                                     <div class="text-end">
-                                        <div class="fw-bold">${{ portfolio.total_value|floatformat:2 }}</div>
+                                        {% for code, amount in portfolio.value_by_currency.items %}
+                                            <div class="fw-bold">{{ code }} {{ amount|floatformat:2 }}</div>
+                                        {% empty %}
+                                            <div class="fw-bold">—</div>
+                                        {% endfor %}
                                         <a href="{% url 'visualization:portfolio_detail' portfolio.id %}"
                                            class="btn btn-sm btn-outline-primary mt-1">View Details</a>
                                     </div>
@@ -293,8 +297,12 @@ document.addEventListener('DOMContentLoaded', function() {
                 }
 
                 // Update summary metrics
+                // One amount per currency: USD and BRL are never added together.
+                const byCurrency = data.value_by_currency || {};
+                const parts = Object.entries(byCurrency).map(([code, amount]) =>
+                    new Intl.NumberFormat(undefined, {style: 'currency', currency: code}).format(amount));
                 document.getElementById('total-value').textContent =
-                    '$' + data.total_value.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                    parts.length ? parts.join(' + ') : '0.00';
                 document.getElementById('total-positions').textContent = data.total_positions;
 
                 // Update top performers

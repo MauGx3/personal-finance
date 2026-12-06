@@ -5,6 +5,7 @@ for different financial data providers. Adapters can be swapped for testing
 or to change data providers without affecting business logic.
 """
 
+import math
 import re
 from abc import ABC, abstractmethod
 from decimal import Decimal
@@ -44,6 +45,26 @@ class InvalidSymbolError(DataSourceError):
     pass
 
 
+# Yahoo Finance exchange suffixes whose quotes are not in USD.
+# Only suffixes the platform tracks are listed; anything else falls back to USD.
+YAHOO_SUFFIX_CURRENCY = {
+    ".SA": "BRL",  # B3 (Brasil, Bolsa, Balcão)
+}
+
+# Longest symbol accepted. B3 units/BDRs with the ".SA" suffix and Tesouro
+# Direto slugs are longer than US tickers, so adapters may raise the cap.
+DEFAULT_MAX_SYMBOL_LENGTH = 10
+
+
+def currency_for_yahoo_symbol(symbol: str) -> str:
+    """Return the quote currency implied by a Yahoo Finance symbol suffix."""
+    upper = symbol.upper()
+    for suffix, currency in YAHOO_SUFFIX_CURRENCY.items():
+        if upper.endswith(suffix):
+            return currency
+    return "USD"
+
+
 class BaseDataSourceAdapter(ABC):
     """Abstract base class for data source adapters.
 
@@ -51,8 +72,20 @@ class BaseDataSourceAdapter(ABC):
     ensuring consistent behavior across different providers.
     """
 
+    #: Maximum symbol length accepted by ``_validate_symbol``.
+    max_symbol_length: int = DEFAULT_MAX_SYMBOL_LENGTH
+
     def __init__(self, name: str):
         self.name = name
+
+    def supports_symbol(self, symbol: str) -> bool:
+        """Return True if this adapter can price ``symbol``.
+
+        The data-source service uses this to route symbols to the right
+        provider. The default accepts everything; specialised adapters
+        (B3, Tesouro Direto) narrow it.
+        """
+        return True
 
     @abstractmethod
     def get_current_price(self, symbol: str) -> PricePoint | None:
@@ -145,14 +178,20 @@ class BaseDataSourceAdapter(ABC):
             raise InvalidSymbolError(f"Invalid symbol format: {symbol}")
 
         # Prevent excessively long symbols (security measure)
-        if len(symbol) > 10:
+        if len(symbol) > self.max_symbol_length:
             raise InvalidSymbolError(f"Symbol too long: {symbol}")
 
         return symbol
 
 
 class YFinanceAdapter(BaseDataSourceAdapter):
-    """Yahoo Finance adapter using yfinance library."""
+    """Yahoo Finance adapter using yfinance library.
+
+    B3 symbols use the ``.SA`` suffix (``PETR4.SA``) and are priced in BRL.
+    """
+
+    # Room for B3 units/BDRs with suffix, e.g. "TAEE11.SA", "AAPL34.SA".
+    max_symbol_length = 12
 
     def __init__(self):
         super().__init__("Yahoo Finance")
@@ -187,7 +226,7 @@ class YFinanceAdapter(BaseDataSourceAdapter):
                 price=Decimal(str(latest_price)),
                 timestamp=latest_timestamp,
                 volume=latest_volume,
-                currency="USD",  # yfinance typically returns USD
+                currency=currency_for_yahoo_symbol(symbol),
             )
 
         except ImportError:
@@ -258,6 +297,37 @@ class YFinanceAdapter(BaseDataSourceAdapter):
                 f"Failed to fetch historical data for {symbol}: {e}"
             )
 
+    def fetch_historical_range(
+        self, symbol: str, start: date, end: date, interval: str = "1d"
+    ) -> HistoricalSeries:
+        """Fetch daily (or ``interval``) bars between two dates, inclusive.
+
+        yfinance treats ``end`` as exclusive, so one day is added to make
+        the range inclusive for callers.
+        """
+        symbol = self._validate_symbol(symbol)
+        if end < start:
+            raise DataSourceError("end date is before start date")
+
+        try:
+            import yfinance as yf
+
+            hist = yf.Ticker(symbol).history(
+                start=start, end=end + timedelta(days=1), interval=interval
+            )
+        except ImportError:
+            raise DataSourceError("yfinance library not installed")
+        except Exception as e:
+            logger.error(f"Error fetching historical range for {symbol}: {e}")
+            raise DataSourceError(
+                f"Failed to fetch historical data for {symbol}: {e}"
+            )
+
+        points = _frame_to_points(symbol, hist)
+        return HistoricalSeries(
+            symbol=symbol, data_points=points, start_date=start, end_date=end
+        )
+
     def bulk_get_current(
         self, symbols: list[str]
     ) -> dict[str, PricePoint | None]:
@@ -291,11 +361,12 @@ class YFinanceAdapter(BaseDataSourceAdapter):
 
             for symbol in validated_symbols:
                 try:
-                    if len(validated_symbols) == 1:
-                        # Single symbol returns different structure
-                        symbol_data = data
-                    else:
-                        symbol_data = data[symbol]
+                    symbol_data = _select_ticker_frame(
+                        data, symbol, single=len(validated_symbols) == 1
+                    )
+                    if symbol_data is None:
+                        results[symbol] = None
+                        continue
 
                     if symbol_data.empty:
                         results[symbol] = None
@@ -314,7 +385,7 @@ class YFinanceAdapter(BaseDataSourceAdapter):
                         price=Decimal(str(latest_price)),
                         timestamp=latest_timestamp,
                         volume=latest_volume,
-                        currency="USD",
+                        currency=currency_for_yahoo_symbol(symbol),
                     )
 
                 except Exception as e:
@@ -359,7 +430,8 @@ class YFinanceAdapter(BaseDataSourceAdapter):
                 market_cap=Decimal(str(info["marketCap"]))
                 if info.get("marketCap")
                 else None,
-                currency=info.get("currency", "USD"),
+                currency=info.get("currency")
+                or currency_for_yahoo_symbol(symbol),
                 exchange=info.get("exchange"),
             )
 
@@ -369,6 +441,59 @@ class YFinanceAdapter(BaseDataSourceAdapter):
         except Exception as e:
             logger.error(f"Error fetching company info for {symbol}: {e}")
             return None
+
+
+def _is_missing(value) -> bool:
+    """True for None and NaN (pandas marks missing prices/volumes as NaN)."""
+    if value is None:
+        return True
+    try:
+        return math.isnan(value)
+    except TypeError:
+        return False
+
+
+def _select_ticker_frame(data, symbol: str, single: bool = False):
+    """Return one ticker's columns from a ``yf.download`` result.
+
+    With ``group_by="ticker"`` the columns are a MultiIndex of
+    (ticker, field), even for a single ticker in yfinance 1.x. Older
+    versions returned a flat frame for a single ticker.
+    """
+    columns = getattr(data, "columns", None)
+    if columns is not None and getattr(columns, "nlevels", 1) > 1:
+        if symbol in columns.get_level_values(0):
+            return data[symbol].dropna(how="all")
+        return None
+    return data if single else data[symbol]
+
+
+def _frame_to_points(symbol: str, hist) -> list[HistoricalPricePoint]:
+    """Convert a yfinance OHLCV DataFrame into HistoricalPricePoint rows.
+
+    Rows with a missing close are skipped; a missing volume becomes 0.
+    """
+    points: list[HistoricalPricePoint] = []
+    if hist is None or getattr(hist, "empty", True):
+        return points
+    for idx, row in hist.iterrows():
+        close = row.get("Close")
+        if _is_missing(close):
+            continue
+        volume = row.get("Volume", 0)
+        points.append(
+            HistoricalPricePoint(
+                symbol=symbol,
+                date=idx.date(),
+                open_price=Decimal(str(row.get("Open", close))),
+                high_price=Decimal(str(row.get("High", close))),
+                low_price=Decimal(str(row.get("Low", close))),
+                close_price=Decimal(str(close)),
+                volume=0 if _is_missing(volume) else int(volume),
+                adjusted_close=Decimal(str(close)),
+            )
+        )
+    return points
 
 
 class MockAdapter(BaseDataSourceAdapter):

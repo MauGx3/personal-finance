@@ -1,5 +1,7 @@
 """Serializers for portfolio API endpoints."""
 
+from decimal import Decimal
+
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 
@@ -8,8 +10,42 @@ from personal_finance.assets.models import Asset
 
 User = get_user_model()
 
+_CENTS = Decimal("0.01")
 
-class PortfolioListSerializer(serializers.ModelSerializer):
+
+class CurrencyTotalsMixin(serializers.Serializer):
+    """Per-currency subtotals for portfolios that may mix currencies.
+
+    `total_value` and friends are null when a portfolio holds assets in more
+    than one currency (e.g. USD stocks and BRL B3 stocks); these fields give
+    the amounts per currency instead of adding them together.
+    """
+
+    currency = serializers.SerializerMethodField()
+    value_by_currency = serializers.SerializerMethodField()
+    cost_basis_by_currency = serializers.SerializerMethodField()
+
+    @staticmethod
+    def get_currency(obj):
+        return obj.base_currency
+
+    @staticmethod
+    def _as_text(totals):
+        return {
+            code: str(amount.quantize(_CENTS))
+            for code, amount in totals.items()
+        }
+
+    def get_value_by_currency(self, obj):
+        return self._as_text(obj.value_by_currency())
+
+    def get_cost_basis_by_currency(self, obj):
+        return self._as_text(obj.cost_basis_by_currency())
+
+
+class PortfolioListSerializer(
+    CurrencyTotalsMixin, serializers.ModelSerializer
+):
     """Lightweight serializer for portfolio list views."""
 
     total_value = serializers.DecimalField(
@@ -40,6 +76,9 @@ class PortfolioListSerializer(serializers.ModelSerializer):
             "total_return",
             "total_return_percentage",
             "position_count",
+            "currency",
+            "value_by_currency",
+            "cost_basis_by_currency",
         ]
         read_only_fields = ["created", "modified"]
 
@@ -55,7 +94,9 @@ class PortfolioListSerializer(serializers.ModelSerializer):
         return data
 
 
-class PortfolioDetailSerializer(serializers.ModelSerializer):
+class PortfolioDetailSerializer(
+    CurrencyTotalsMixin, serializers.ModelSerializer
+):
     """Detailed serializer for portfolio detail views."""
 
     user = serializers.StringRelatedField(read_only=True)
@@ -86,6 +127,9 @@ class PortfolioDetailSerializer(serializers.ModelSerializer):
             "total_cost_basis",
             "total_return",
             "total_return_percentage",
+            "currency",
+            "value_by_currency",
+            "cost_basis_by_currency",
         ]
         read_only_fields = ["user", "created", "modified"]
 
@@ -372,7 +416,9 @@ class AllocationDataSerializer(serializers.Serializer):
     asset_name = serializers.CharField()
     asset_type = serializers.CharField()
     sector = serializers.CharField()
+    currency = serializers.CharField()
     value = serializers.DecimalField(max_digits=20, decimal_places=2)
+    # Share of the portfolio's value *in the same currency*.
     percentage = serializers.DecimalField(max_digits=5, decimal_places=2)
     quantity = serializers.DecimalField(max_digits=20, decimal_places=8)
     average_cost = serializers.DecimalField(max_digits=20, decimal_places=8)

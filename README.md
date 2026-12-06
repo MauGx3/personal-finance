@@ -36,6 +36,10 @@ deployments.
   portfolio management.
 - Data ingestion adapters (e.g., Yahoo Finance) with asynchronous pipelines
   powered by Celery + Redis.
+- Brazilian assets: B3 stocks and FIIs (via brapi.dev, Yahoo Finance as
+  fallback) and Tesouro Direto bonds (via brapi.dev, official Tesouro
+  Transparente data as fallback), valued in BRL and refreshed on a schedule.
+  See [Brazilian assets](#brazilian-assets-b3-and-tesouro-direto).
 - Analytics built on Polars/Pandas, QuantStats, and visualization helpers
   including Plotly dashboards.
 - REST and WebSocket surfaces prepared via Django REST Framework and
@@ -120,10 +124,51 @@ just down        # or: docker compose down
 | `ALLOWED_HOSTS` | Comma-separated hosts for Django | Defaults to localhost |
 | `CELERY_BROKER_URL` | Broker override when not using Redis | Optional |
 | `EMAIL_*` | SMTP configuration for alerts | Optional |
+| `BRAPI_API_KEY` | brapi.dev token for B3 quotes and Tesouro Direto | Optional; without it only PETR4, MGLU3, VALE3 and ITUB4 work |
+| `BRAPI_MAX_SYMBOLS_PER_REQUEST` | Tickers per brapi quote call | `1` (free plan) |
+| `BRAPI_QUOTE_CACHE_SECONDS` | How long a B3 quote is reused | `900` |
+| `TESOURO_CACHE_SECONDS` | How long a Tesouro Direto price is reused | `21600` |
+| `TESOURO_STALE_AFTER_DAYS` | Days before a bond price is flagged stale | `4` |
 
 > [!WARNING]
 > Never commit `.env` or secrets. Store production credentials in your
 > platform's secret manager (Portainer, Leapcell, GitHub Actions, etc.).
+
+## Brazilian assets (B3 and Tesouro Direto)
+
+Add Brazilian holdings as ordinary assets:
+
+| Asset | `asset_type` | Identify it by | Example |
+| --- | --- | --- | --- |
+| B3 stock, unit or BDR | `STOCK` with `exchange` `B3` | ticker | `PETR4`, `TAEE11` |
+| FII | `FII` | ticker | `MXRF11` |
+| Tesouro Direto bond | `TESOURO_DIRETO` | bond code in `external_id` | `tesouro-selic-01032031` |
+
+Currency is set to BRL and the exchange is filled in automatically. To find a
+bond code, call `GET /api/assets/tesouro_bonds/`, which lists every bond with
+its maturity, indexer and current price.
+
+Prices are refreshed by two Celery beat tasks (`celery -A config beat`):
+B3 quotes every 15 minutes from 10:00 to 18:00 on weekdays, and Tesouro
+Direto prices at 11:41 and 17:41 on weekdays (São Paulo time). Only assets in
+an open position or holding are refreshed.
+
+Things to know:
+
+- **Quotes are delayed.** brapi's free plan serves delayed quotes, one ticker
+  per request, with a monthly quota. Check the current limits at
+  https://brapi.dev/pricing before raising the refresh frequency.
+- **Bonds are valued at the sell price** (what the Treasury pays if you sell
+  before maturity), not the buy price. Buy and sell rates are stored in the
+  asset's `metadata["tesouro"]` with `rate_type`, because their meaning depends
+  on the indexer (spread over Selic, nominal rate, or real rate over IPCA).
+- **Currencies are never mixed.** A portfolio holding both USD and BRL assets
+  has no single `total_value` (it is `null`); use `value_by_currency`.
+- **No taxes or broker sync.** Brazilian tax rules and connecting a brokerage
+  account are out of scope.
+
+Provider decision record: `docs/spikes/brazilian-market-data-providers-spike.md`.
+Module reference: `docs/modules/data_sources.rst`.
 
 ## Essential workflows
 

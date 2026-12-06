@@ -1,5 +1,6 @@
 """Serializers for asset API endpoints."""
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 from django.contrib.auth import get_user_model
 
@@ -18,6 +19,8 @@ UserModel = get_user_model()
 
 class AssetListSerializer(serializers.ModelSerializer):
     """Lightweight serializer for asset list views."""
+
+    is_price_stale = serializers.BooleanField(read_only=True)
 
     price_change = serializers.DecimalField(
         max_digits=20, decimal_places=8, read_only=True
@@ -41,6 +44,9 @@ class AssetListSerializer(serializers.ModelSerializer):
             "exchange",
             "last_price_update",
             "is_tradeable",
+            "maturity_date",
+            "indexer",
+            "is_price_stale",
         ]
 
 
@@ -54,6 +60,7 @@ class AssetDetailSerializer(serializers.ModelSerializer):
         max_digits=10, decimal_places=4, read_only=True
     )
     is_stock_like = serializers.BooleanField(read_only=True)
+    is_price_stale = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Asset
@@ -86,6 +93,10 @@ class AssetDetailSerializer(serializers.ModelSerializer):
             "price_change",
             "price_change_percentage",
             "is_stock_like",
+            "external_id",
+            "maturity_date",
+            "indexer",
+            "is_price_stale",
         ]
         read_only_fields = [
             "created",
@@ -115,6 +126,9 @@ class AssetCreateUpdateSerializer(serializers.ModelSerializer):
             "is_tradeable",
             "is_active",
             "metadata",
+            "external_id",
+            "maturity_date",
+            "indexer",
         ]
 
     def validate_symbol(self, value):
@@ -131,6 +145,32 @@ class AssetCreateUpdateSerializer(serializers.ModelSerializer):
                 f"Asset with symbol '{value}' already exists on exchange '{exchange}'"
             )
         return value.upper()
+
+    def validate(self, attrs):
+        """Run the model's checks (B3 tickers, Tesouro bond codes and maturity)."""
+        attrs = super().validate(attrs)
+        instance = Asset(**{**self._current_values(), **attrs})
+        try:
+            instance.clean()
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.message_dict)
+        # clean() may fill defaults (exchange, currency, maturity from code).
+        for field in (
+            "exchange",
+            "currency",
+            "maturity_date",
+            "external_id",
+            "symbol",
+        ):
+            attrs[field] = getattr(instance, field)
+        return attrs
+
+    def _current_values(self):
+        if self.instance is None:
+            return {}
+        return {
+            field: getattr(self.instance, field) for field in self.Meta.fields
+        }
 
 
 if PriceHistory:

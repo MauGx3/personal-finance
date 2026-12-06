@@ -1,0 +1,18 @@
+{
+  "results": [
+    {
+      "requestedSymbol": "VVAR3",
+      "symbol": "BHIA3",
+      "changed": true,
+      "data": {
+        "shortName": "CASAS BAHIA ON      NM",
+        "currency": "BRL",
+        "regularMarketPrice": 5.12,
+        "regularMarketTime": "2026-12-04T20:07:00.000Z",
+        "regularMarketPreviousClose": 5.0
+      }
+    }
+  ],
+  "requestedAt": "2026-12-04T20:10:00.000Z",
+  "took": 9
+}

@@ -221,7 +221,9 @@ class Command(BaseCommand):
             return True
 
         try:
-            price_data = data_source_manager.get_current_price(asset.symbol)
+            price_data = data_source_manager.get_current_price(
+                asset.pricing_symbol
+            )
 
             if price_data:
                 with transaction.atomic():
@@ -312,7 +314,7 @@ class Command(BaseCommand):
 
         try:
             historical_data = data_source_manager.get_historical_data(
-                asset.symbol, start_date, end_date
+                asset.pricing_symbol, start_date, end_date
             )
 
             if historical_data:

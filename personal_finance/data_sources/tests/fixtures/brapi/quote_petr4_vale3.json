@@ -1,0 +1,48 @@
+{
+  "results": [
+    {
+      "requestedSymbol": "PETR4",
+      "symbol": "PETR4",
+      "changed": false,
+      "data": {
+        "shortName": "PETROBRAS   PN      N2",
+        "longName": "Petróleo Brasileiro S.A. - Petrobras",
+        "currency": "BRL",
+        "regularMarketPrice": 37.85,
+        "regularMarketDayHigh": 38.2,
+        "regularMarketDayLow": 37.1,
+        "regularMarketDayRange": "37.1 - 38.2",
+        "regularMarketChange": 0.45,
+        "regularMarketChangePercent": 1.2,
+        "regularMarketTime": "2026-12-04T20:07:00.000Z",
+        "marketCap": 492000000000,
+        "regularMarketVolume": 41234500,
+        "regularMarketPreviousClose": 37.4,
+        "regularMarketOpen": 37.5,
+        "fiftyTwoWeekRange": "30.1 - 42.5",
+        "fiftyTwoWeekLow": 30.1,
+        "fiftyTwoWeekHigh": 42.5,
+        "logourl": "https://icons.brapi.dev/icons/PETR4.svg"
+      }
+    },
+    {
+      "requestedSymbol": "VALE3",
+      "symbol": "VALE3",
+      "changed": false,
+      "data": {
+        "shortName": "VALE        ON      NM",
+        "longName": "Vale S.A.",
+        "currency": "BRL",
+        "regularMarketPrice": 61.02,
+        "regularMarketDayHigh": 61.5,
+        "regularMarketDayLow": 60.3,
+        "regularMarketTime": "2026-12-04T20:07:00.000Z",
+        "marketCap": 270000000000,
+        "regularMarketVolume": 18000000,
+        "regularMarketPreviousClose": 60.9
+      }
+    }
+  ],
+  "requestedAt": "2026-12-04T20:10:00.000Z",
+  "took": 12
+}
