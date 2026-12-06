@@ -19,7 +19,9 @@ class Asset(models.Model):
     ASSET_FOREX = "FOREX"
     ASSET_FOREIGN = "FOREIGN_STOCK"
     ASSET_FII = "FII"  # Fundo de Investimento Imobiliário (B3-listed REIT)
-    ASSET_TESOURO = "TESOURO_DIRETO"  # Brazilian federal bond via Tesouro Direto
+    ASSET_TESOURO = (
+        "TESOURO_DIRETO"  # Brazilian federal bond via Tesouro Direto
+    )
 
     ASSET_TYPE_CHOICES = [
         (ASSET_STOCK, "Stock"),
@@ -141,7 +143,9 @@ class Asset(models.Model):
     @property
     def yahoo_symbol(self) -> str:
         """Yahoo Finance ticker: B3 symbols need the ``.SA`` suffix."""
-        if self.exchange == self.EXCHANGE_B3 and not self.symbol.endswith(".SA"):
+        if self.exchange == self.EXCHANGE_B3 and not self.symbol.endswith(
+            ".SA"
+        ):
             return f"{self.symbol}.SA"
         return self.symbol
 
@@ -160,6 +164,7 @@ class Asset(models.Model):
     def clean(self) -> None:
         # Imported here: data_sources depends on this app, not the reverse.
         from personal_finance.data_sources.brapi_adapter import is_b3_ticker
+        from personal_finance.data_sources.adapter import InvalidSymbolError
         from personal_finance.data_sources.tesouro_adapter import (
             parse_tesouro_slug,
         )
@@ -176,13 +181,16 @@ class Asset(models.Model):
             else:
                 try:
                     _, code_maturity = parse_tesouro_slug(self.external_id)
-                except Exception:
+                except InvalidSymbolError:
                     errors["external_id"] = (
                         "Not a Tesouro Direto bond code. Expected the bond name "
                         "and maturity, e.g. tesouro-selic-01032031."
                     )
                 else:
-                    if self.maturity_date and self.maturity_date != code_maturity:
+                    if (
+                        self.maturity_date
+                        and self.maturity_date != code_maturity
+                    ):
                         errors["maturity_date"] = (
                             f"Maturity does not match the bond code "
                             f"({code_maturity.isoformat()})."
@@ -190,8 +198,12 @@ class Asset(models.Model):
                     elif not self.maturity_date:
                         self.maturity_date = code_maturity
             if not self.maturity_date and "external_id" in errors:
-                errors["maturity_date"] = "Tesouro Direto bonds need a maturity date."
-        elif self.exchange == self.EXCHANGE_B3 and not is_b3_ticker(self.symbol):
+                errors["maturity_date"] = (
+                    "Tesouro Direto bonds need a maturity date."
+                )
+        elif self.exchange == self.EXCHANGE_B3 and not is_b3_ticker(
+            self.symbol
+        ):
             errors["symbol"] = (
                 "Not a B3 ticker. Use four letters and the share class, "
                 "e.g. PETR4, VALE3, MXRF11."
@@ -244,7 +256,11 @@ class Asset(models.Model):
             ("market_cap", market_cap),
         ):
             if value is not None:
-                setattr(self, field, value if field == "volume" else Decimal(str(value)))
+                setattr(
+                    self,
+                    field,
+                    value if field == "volume" else Decimal(str(value)),
+                )
                 update_fields.append(field)
         if source:
             self.data_source = source[:64]

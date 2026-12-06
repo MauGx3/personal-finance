@@ -11,95 +11,128 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
         ("assets", "0001_initial"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='asset',
-            name='current_price',
-            field=models.DecimalField(blank=True, decimal_places=8, max_digits=20, null=True),
+            model_name="asset",
+            name="current_price",
+            field=models.DecimalField(
+                blank=True, decimal_places=8, max_digits=20, null=True
+            ),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='data_source',
+            model_name="asset",
+            name="data_source",
             field=models.CharField(blank=True, max_length=64),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='day_high',
-            field=models.DecimalField(blank=True, decimal_places=8, max_digits=20, null=True),
+            model_name="asset",
+            name="day_high",
+            field=models.DecimalField(
+                blank=True, decimal_places=8, max_digits=20, null=True
+            ),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='day_low',
-            field=models.DecimalField(blank=True, decimal_places=8, max_digits=20, null=True),
+            model_name="asset",
+            name="day_low",
+            field=models.DecimalField(
+                blank=True, decimal_places=8, max_digits=20, null=True
+            ),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='external_id',
+            model_name="asset",
+            name="external_id",
             field=models.CharField(blank=True, db_index=True, max_length=64),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='figi',
+            model_name="asset",
+            name="figi",
             field=models.CharField(blank=True, max_length=32),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='indexer',
-            field=models.CharField(blank=True, choices=[('SELIC', 'Selic'), ('IPCA', 'IPCA'), ('PREFIXADO', 'Prefixado'), ('IGPM', 'IGP-M')], max_length=16),
+            model_name="asset",
+            name="indexer",
+            field=models.CharField(
+                blank=True,
+                choices=[
+                    ("SELIC", "Selic"),
+                    ("IPCA", "IPCA"),
+                    ("PREFIXADO", "Prefixado"),
+                    ("IGPM", "IGP-M"),
+                ],
+                max_length=16,
+            ),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='industry',
+            model_name="asset",
+            name="industry",
             field=models.CharField(blank=True, max_length=128),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='is_tradeable',
+            model_name="asset",
+            name="is_tradeable",
             field=models.BooleanField(default=True),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='last_price_update',
+            model_name="asset",
+            name="last_price_update",
             field=models.DateTimeField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='market_cap',
-            field=models.DecimalField(blank=True, decimal_places=2, max_digits=24, null=True),
+            model_name="asset",
+            name="market_cap",
+            field=models.DecimalField(
+                blank=True, decimal_places=2, max_digits=24, null=True
+            ),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='maturity_date',
+            model_name="asset",
+            name="maturity_date",
             field=models.DateField(blank=True, null=True),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='previous_close',
-            field=models.DecimalField(blank=True, decimal_places=8, max_digits=20, null=True),
+            model_name="asset",
+            name="previous_close",
+            field=models.DecimalField(
+                blank=True, decimal_places=8, max_digits=20, null=True
+            ),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='primary_exchange',
+            model_name="asset",
+            name="primary_exchange",
             field=models.CharField(blank=True, max_length=64),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='sector',
+            model_name="asset",
+            name="sector",
             field=models.CharField(blank=True, max_length=128),
         ),
         migrations.AddField(
-            model_name='asset',
-            name='volume',
+            model_name="asset",
+            name="volume",
             field=models.BigIntegerField(blank=True, null=True),
         ),
         migrations.AlterField(
-            model_name='asset',
-            name='asset_type',
-            field=models.CharField(choices=[('STOCK', 'Stock'), ('BOND', 'Bond'), ('CRYPTO', 'Crypto'), ('CASH', 'Cash'), ('FUND', 'Fund'), ('ETF', 'ETF'), ('FOREX', 'Forex'), ('FOREIGN_STOCK', 'Foreign stock'), ('FII', 'FII (Brazilian real-estate fund)'), ('TESOURO_DIRETO', 'Tesouro Direto bond')], db_index=True, max_length=32),
+            model_name="asset",
+            name="asset_type",
+            field=models.CharField(
+                choices=[
+                    ("STOCK", "Stock"),
+                    ("BOND", "Bond"),
+                    ("CRYPTO", "Crypto"),
+                    ("CASH", "Cash"),
+                    ("FUND", "Fund"),
+                    ("ETF", "ETF"),
+                    ("FOREX", "Forex"),
+                    ("FOREIGN_STOCK", "Foreign stock"),
+                    ("FII", "FII (Brazilian real-estate fund)"),
+                    ("TESOURO_DIRETO", "Tesouro Direto bond"),
+                ],
+                db_index=True,
+                max_length=32,
+            ),
         ),
     ]

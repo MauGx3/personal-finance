@@ -23,10 +23,11 @@ import io
 import re
 import time
 import unicodedata
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
-from typing import Any, Iterable, Iterator
+from typing import Any
 from zoneinfo import ZoneInfo
 
 import requests
@@ -45,7 +46,12 @@ from .adapter import (
     RateLimitError,
 )
 from .brapi_adapter import BrapiClient, _chunks, _decimal, _setting
-from .types import CompanyInfo, HistoricalPricePoint, HistoricalSeries, PricePoint
+from .types import (
+    CompanyInfo,
+    HistoricalPricePoint,
+    HistoricalSeries,
+    PricePoint,
+)
 
 SAO_PAULO = ZoneInfo("America/Sao_Paulo")
 MAX_BONDS_PER_REQUEST = 20  # documented limit of /api/v2/treasury/indicators
@@ -70,8 +76,16 @@ _INDEXER_FROM_BRAPI = {
 
 # Days of history requested for each period accepted by the adapter interface.
 _PERIOD_DAYS = {
-    "1d": 1, "5d": 5, "7d": 7, "1mo": 31, "3mo": 92, "6mo": 183,
-    "1y": 366, "2y": 731, "5y": 1827, "10y": 3653,
+    "1d": 1,
+    "5d": 5,
+    "7d": 7,
+    "1mo": 31,
+    "3mo": 92,
+    "6mo": 183,
+    "1y": 366,
+    "2y": 731,
+    "5y": 1827,
+    "10y": 3653,
 }
 _FIRST_CSV_DATE = date(2002, 1, 1)
 
@@ -81,7 +95,9 @@ _FIRST_CSV_DATE = date(2002, 1, 1)
 
 def _tokens(text: str) -> frozenset[str]:
     ascii_text = (
-        unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+        unicodedata.normalize("NFKD", text)
+        .encode("ascii", "ignore")
+        .decode("ascii")
     )
     words = re.split(r"[^a-z0-9]+", ascii_text.lower().replace("+", " "))
     return frozenset(w for w in words if w and w not in _FAMILY_STOPWORDS)
@@ -97,14 +113,20 @@ def parse_tesouro_slug(slug: str) -> tuple[frozenset[str], date]:
 
     Raises InvalidSymbolError when the code is malformed.
     """
-    match = _SLUG_RE.match(slug.strip().lower()) if isinstance(slug, str) else None
+    match = (
+        _SLUG_RE.match(slug.strip().lower()) if isinstance(slug, str) else None
+    )
     if not match:
-        raise InvalidSymbolError(f"Not a Tesouro Direto bond code: {str(slug)[:40]}")
+        raise InvalidSymbolError(
+            f"Not a Tesouro Direto bond code: {str(slug)[:40]}"
+        )
     name, day, month, year = match.groups()
     try:
         maturity = date(int(year), int(month), int(day))
     except ValueError:
-        raise InvalidSymbolError(f"Invalid maturity in bond code: {slug[:40]}") from None
+        raise InvalidSymbolError(
+            f"Invalid maturity in bond code: {slug[:40]}"
+        ) from None
     return _tokens(name), maturity
 
 
@@ -152,7 +174,9 @@ class TesouroBondQuote:
     @property
     def valuation_price(self) -> Decimal | None:
         """Price used to value a holding: sell price, else base price."""
-        return self.sell_price if self.sell_price is not None else self.base_price
+        return (
+            self.sell_price if self.sell_price is not None else self.base_price
+        )
 
     @property
     def is_on_sale(self) -> bool:
@@ -162,8 +186,12 @@ class TesouroBondQuote:
         price = self.valuation_price
         if price is None:
             return None
-        timestamp = datetime.combine(self.base_date, datetime.min.time(), SAO_PAULO)
-        return PricePoint(symbol=self.slug, price=price, timestamp=timestamp, currency="BRL")
+        timestamp = datetime.combine(
+            self.base_date, datetime.min.time(), SAO_PAULO
+        )
+        return PricePoint(
+            symbol=self.slug, price=price, timestamp=timestamp, currency="BRL"
+        )
 
     def as_metadata(self) -> dict[str, Any]:
         """JSON-safe snapshot stored on the asset next to its price."""
@@ -203,13 +231,17 @@ def _quote_from_brapi(item: Any) -> TesouroBondQuote | None:
     base_date = _parse_iso_date(item.get("baseDate"))
     if not slug or maturity is None or base_date is None:
         return None
-    rate_info = item.get("rateInfo") if isinstance(item.get("rateInfo"), dict) else {}
+    rate_info = (
+        item.get("rateInfo") if isinstance(item.get("rateInfo"), dict) else {}
+    )
     return TesouroBondQuote(
         slug=slug,
         bond_type=str(item.get("bondType") or slug),
         maturity_date=maturity,
         base_date=base_date,
-        indexer=_INDEXER_FROM_BRAPI.get(str(item.get("indexer") or "").lower(), ""),
+        indexer=_INDEXER_FROM_BRAPI.get(
+            str(item.get("indexer") or "").lower(), ""
+        ),
         sell_price=_decimal(item.get("sellPrice")),
         base_price=_decimal(item.get("basePrice")),
         buy_price=_decimal(item.get("buyPrice")),
@@ -268,7 +300,9 @@ def parse_tesouro_csv(text: str) -> Iterator[TesouroCsvRow]:
     reader = csv.DictReader(io.StringIO(text.lstrip("﻿")), delimiter=";")
     for raw in reader:
         row = {
-            _tokens_key(k): (v or "").strip() for k, v in raw.items() if k is not None
+            _tokens_key(k): (v or "").strip()
+            for k, v in raw.items()
+            if k is not None
         }
         bond_type = row.get("tipo titulo", "")
         maturity = _br_date(row.get("data vencimento"))
@@ -290,7 +324,9 @@ def parse_tesouro_csv(text: str) -> Iterator[TesouroCsvRow]:
 def _tokens_key(header: str) -> str:
     """Normalize a CSV header: lowercase, no accents, single spaces."""
     ascii_text = (
-        unicodedata.normalize("NFKD", header).encode("ascii", "ignore").decode("ascii")
+        unicodedata.normalize("NFKD", header)
+        .encode("ascii", "ignore")
+        .decode("ascii")
     )
     return " ".join(ascii_text.lower().split())
 
@@ -323,7 +359,7 @@ class TesouroTransparenteClient:
             return self._rows
         try:
             response = self.session.get(self.url, timeout=self.timeout)
-        except Exception as exc:  # requests or socket errors
+        except (requests.RequestException, OSError) as exc:
             raise DataSourceError(
                 f"Tesouro Transparente download failed: {type(exc).__name__}"
             ) from None
@@ -338,10 +374,14 @@ class TesouroTransparenteClient:
             text = content.decode("latin-1")
         self._rows = list(parse_tesouro_csv(text))
         self._loaded_at = time.monotonic()
-        logger.info(f"Loaded {len(self._rows)} Tesouro Direto rows from the official CSV")
+        logger.info(
+            f"Loaded {len(self._rows)} Tesouro Direto rows from the official CSV"
+        )
         return self._rows
 
-    def latest_quotes(self, slugs: Iterable[str]) -> dict[str, TesouroBondQuote]:
+    def latest_quotes(
+        self, slugs: Iterable[str]
+    ) -> dict[str, TesouroBondQuote]:
         wanted = {}
         for slug in slugs:
             family, maturity = parse_tesouro_slug(slug)
@@ -349,11 +389,17 @@ class TesouroTransparenteClient:
         latest: dict[str, TesouroCsvRow] = {}
         for row in self.rows():
             slug = wanted.get((row.family, row.maturity_date))
-            if slug and (slug not in latest or row.base_date > latest[slug].base_date):
+            if slug and (
+                slug not in latest or row.base_date > latest[slug].base_date
+            ):
                 latest[slug] = row
-        return {slug: self._to_quote(slug, row) for slug, row in latest.items()}
+        return {
+            slug: self._to_quote(slug, row) for slug, row in latest.items()
+        }
 
-    def history(self, slug: str, start: date, end: date) -> list[TesouroCsvRow]:
+    def history(
+        self, slug: str, start: date, end: date
+    ) -> list[TesouroCsvRow]:
         family, maturity = parse_tesouro_slug(slug)
         rows = [
             r
@@ -412,7 +458,9 @@ class TesouroAdapter(BaseDataSourceAdapter):
 
     # -- quotes -----------------------------------------------------------
 
-    def get_bond_quotes(self, slugs: list[str]) -> dict[str, TesouroBondQuote | None]:
+    def get_bond_quotes(
+        self, slugs: list[str]
+    ) -> dict[str, TesouroBondQuote | None]:
         """Latest quote per bond; brapi first, then the CSV for any gaps.
 
         Raises only when both sources fail. When brapi was rate limited and
@@ -461,7 +509,9 @@ class TesouroAdapter(BaseDataSourceAdapter):
         quote = self.get_bond_quotes([slug]).get(slug)
         return quote.to_price_point() if quote else None
 
-    def bulk_get_current(self, symbols: list[str]) -> dict[str, PricePoint | None]:
+    def bulk_get_current(
+        self, symbols: list[str]
+    ) -> dict[str, PricePoint | None]:
         results: dict[str, PricePoint | None] = {}
         valid: list[str] = []
         for symbol in symbols:
@@ -481,7 +531,9 @@ class TesouroAdapter(BaseDataSourceAdapter):
     ) -> HistoricalSeries:
         slug = self._validate_symbol(symbol)
         if interval != "1d":
-            raise DataSourceError("Tesouro Direto prices are daily; use interval='1d'")
+            raise DataSourceError(
+                "Tesouro Direto prices are daily; use interval='1d'"
+            )
         end = date.today()
         if period == "max":
             start = _FIRST_CSV_DATE
@@ -490,7 +542,9 @@ class TesouroAdapter(BaseDataSourceAdapter):
         elif period in _PERIOD_DAYS:
             start = end - timedelta(days=_PERIOD_DAYS[period])
         else:
-            raise DataSourceError(f"Unsupported period for Tesouro Direto: {period}")
+            raise DataSourceError(
+                f"Unsupported period for Tesouro Direto: {period}"
+            )
 
         points: list[HistoricalPricePoint] = []
         try:
@@ -520,11 +574,17 @@ class TesouroAdapter(BaseDataSourceAdapter):
                 f"brapi Tesouro history unavailable ({type(exc).__name__}); using CSV"
             )
             for row in self.csv_client.history(slug, start, end):
-                price = row.sell_price if row.sell_price is not None else row.base_price
+                price = (
+                    row.sell_price
+                    if row.sell_price is not None
+                    else row.base_price
+                )
                 if price is not None:
                     points.append(self._point(slug, row.base_date, price))
 
-        return HistoricalSeries(symbol=slug, data_points=points, start_date=start, end_date=end)
+        return HistoricalSeries(
+            symbol=slug, data_points=points, start_date=start, end_date=end
+        )
 
     @staticmethod
     def _point(slug: str, day: date, price: Decimal) -> HistoricalPricePoint:
@@ -556,7 +616,9 @@ class TesouroAdapter(BaseDataSourceAdapter):
         """All bonds brapi lists, for pickers and discovery."""
         bonds: list[TesouroBondQuote] = []
         for page in range(1, max_pages + 1):
-            payload = self.client.get("/api/v2/treasury/list", {"page": page, "limit": 100})
+            payload = self.client.get(
+                "/api/v2/treasury/list", {"page": page, "limit": 100}
+            )
             for item in (payload or {}).get("results") or []:
                 quote = _quote_from_brapi(item)
                 if quote:

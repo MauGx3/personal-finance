@@ -274,7 +274,8 @@ class PerformanceAnalytics:
             currency_totals: Dict[str, Decimal] = {}
             for pos in positions:
                 currency_totals[pos.currency] = (
-                    currency_totals.get(pos.currency, Decimal("0")) + pos.current_value
+                    currency_totals.get(pos.currency, Decimal("0"))
+                    + pos.current_value
                 )
             multi_currency = len(currency_totals) > 1
 

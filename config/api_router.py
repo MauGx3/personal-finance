@@ -83,9 +83,15 @@ if PortfolioViewSet:
 if PositionViewSet:
     router.register("positions", PositionViewSet, basename="positions")
 if TransactionViewSet:
-    router.register("transactions", TransactionViewSet, basename="transactions")
+    router.register(
+        "transactions", TransactionViewSet, basename="transactions"
+    )
 if PortfolioSnapshotViewSet:
-    router.register("portfolio-snapshots", PortfolioSnapshotViewSet, basename="portfolio-snapshots")
+    router.register(
+        "portfolio-snapshots",
+        PortfolioSnapshotViewSet,
+        basename="portfolio-snapshots",
+    )
 
 # Legacy endpoints for backward compatibility
 router.register("legacy-portfolios", LegacyPortfolioViewSet)

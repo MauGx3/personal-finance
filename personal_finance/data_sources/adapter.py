@@ -5,6 +5,7 @@ for different financial data providers. Adapters can be swapped for testing
 or to change data providers without affecting business logic.
 """
 
+import math
 import re
 from abc import ABC, abstractmethod
 from decimal import Decimal
@@ -442,6 +443,16 @@ class YFinanceAdapter(BaseDataSourceAdapter):
             return None
 
 
+def _is_missing(value) -> bool:
+    """True for None and NaN (pandas marks missing prices/volumes as NaN)."""
+    if value is None:
+        return True
+    try:
+        return math.isnan(value)
+    except TypeError:
+        return False
+
+
 def _select_ticker_frame(data, symbol: str, single: bool = False):
     """Return one ticker's columns from a ``yf.download`` result.
 
@@ -467,7 +478,7 @@ def _frame_to_points(symbol: str, hist) -> list[HistoricalPricePoint]:
         return points
     for idx, row in hist.iterrows():
         close = row.get("Close")
-        if close is None or close != close:  # NaN check
+        if _is_missing(close):
             continue
         volume = row.get("Volume", 0)
         points.append(
@@ -478,7 +489,7 @@ def _frame_to_points(symbol: str, hist) -> list[HistoricalPricePoint]:
                 high_price=Decimal(str(row.get("High", close))),
                 low_price=Decimal(str(row.get("Low", close))),
                 close_price=Decimal(str(close)),
-                volume=int(volume) if volume == volume and volume else 0,
+                volume=0 if _is_missing(volume) else int(volume),
                 adjusted_close=Decimal(str(close)),
             )
         )

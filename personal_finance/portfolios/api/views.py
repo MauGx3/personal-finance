@@ -159,7 +159,9 @@ class PortfolioViewSet(viewsets.ModelViewSet):
 
         try:
             positions = list(
-                portfolio.positions.filter(is_active=True).select_related("asset")
+                portfolio.positions.filter(is_active=True).select_related(
+                    "asset"
+                )
             )
             # Percentages are shares of the value held in the same currency,
             # so USD and BRL amounts are never added together.

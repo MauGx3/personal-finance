@@ -6,7 +6,7 @@ DataFrames so column access behaves like the library's output.
 
 from datetime import date, datetime
 from decimal import Decimal
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pandas as pd
 import pytest
@@ -15,6 +15,7 @@ from personal_finance.data_sources import adapter as adapter_module
 from personal_finance.data_sources import services as services_module
 from personal_finance.data_sources.adapter import (
     InvalidSymbolError,
+    MockAdapter,
     YFinanceAdapter,
 )
 from personal_finance.data_sources.services import (
@@ -22,7 +23,6 @@ from personal_finance.data_sources.services import (
     PriceData,
     YahooFinanceSource,
 )
-from personal_finance.data_sources.adapter import MockAdapter
 
 
 def _frame(rows, start=datetime(2026, 12, 4, 17, 0)):
@@ -40,9 +40,13 @@ def _frame(rows, start=datetime(2026, 12, 4, 17, 0)):
 class TestSingleExceptionHierarchy:
     def test_services_reexports_adapter_errors(self):
         """One DataSourceError class, so callers can catch it from either module."""
-        assert services_module.DataSourceError is adapter_module.DataSourceError
+        assert (
+            services_module.DataSourceError is adapter_module.DataSourceError
+        )
         assert services_module.RateLimitError is adapter_module.RateLimitError
-        assert issubclass(services_module.APIError, adapter_module.DataSourceError)
+        assert issubclass(
+            services_module.APIError, adapter_module.DataSourceError
+        )
 
 
 class TestYFinanceCurrency:
@@ -121,7 +125,9 @@ class TestLegacyYahooSourceUsesRealData:
 
     @patch("personal_finance.data_sources.services.cache")
     @patch("yfinance.Ticker")
-    def test_current_price_comes_from_yfinance(self, mock_ticker_class, mock_cache):
+    def test_current_price_comes_from_yfinance(
+        self, mock_ticker_class, mock_cache
+    ):
         mock_cache.get.return_value = None
         mock_ticker_class.return_value.history.return_value = _frame(
             [[36.0, 37.0, 35.5, 36.4, 900], [36.4, 38.2, 36.1, 37.85, 1500]]

@@ -42,7 +42,9 @@ app.conf.beat_schedule = {
     # refreshed within BRAPI_QUOTE_CACHE_SECONDS.
     "refresh-b3-quotes": {
         "task": "personal_finance.data_sources.tasks.refresh_b3_quotes",
-        "schedule": crontab(minute="*/15", hour="10-18", day_of_week="mon-fri"),
+        "schedule": crontab(
+            minute="*/15", hour="10-18", day_of_week="mon-fri"
+        ),
     },
     # Tesouro Direto publishes prices once per business day in the morning.
     # Two runs cover a late update; the task never moves a price backwards.

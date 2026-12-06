@@ -39,7 +39,11 @@ class FakeSession:
 
     def get(self, url, params=None, headers=None, timeout=None, **kwargs):
         self.calls.append(
-            {"url": url, "params": dict(params or {}), "headers": dict(headers or {})}
+            {
+                "url": url,
+                "params": dict(params or {}),
+                "headers": dict(headers or {}),
+            }
         )
         if isinstance(self.route, Exception):
             raise self.route

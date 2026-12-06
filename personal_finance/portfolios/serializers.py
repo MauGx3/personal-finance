@@ -31,7 +31,10 @@ class CurrencyTotalsMixin(serializers.Serializer):
 
     @staticmethod
     def _as_text(totals):
-        return {code: str(amount.quantize(_CENTS)) for code, amount in totals.items()}
+        return {
+            code: str(amount.quantize(_CENTS))
+            for code, amount in totals.items()
+        }
 
     def get_value_by_currency(self, obj):
         return self._as_text(obj.value_by_currency())
@@ -40,7 +43,9 @@ class CurrencyTotalsMixin(serializers.Serializer):
         return self._as_text(obj.cost_basis_by_currency())
 
 
-class PortfolioListSerializer(CurrencyTotalsMixin, serializers.ModelSerializer):
+class PortfolioListSerializer(
+    CurrencyTotalsMixin, serializers.ModelSerializer
+):
     """Lightweight serializer for portfolio list views."""
 
     total_value = serializers.DecimalField(
@@ -89,7 +94,9 @@ class PortfolioListSerializer(CurrencyTotalsMixin, serializers.ModelSerializer):
         return data
 
 
-class PortfolioDetailSerializer(CurrencyTotalsMixin, serializers.ModelSerializer):
+class PortfolioDetailSerializer(
+    CurrencyTotalsMixin, serializers.ModelSerializer
+):
     """Detailed serializer for portfolio detail views."""
 
     user = serializers.StringRelatedField(read_only=True)

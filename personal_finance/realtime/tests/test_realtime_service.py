@@ -256,7 +256,8 @@ class TestRealtimeService:
         )
 
         with patch(
-            "personal_finance.realtime.services.data_source_manager", fake_manager
+            "personal_finance.realtime.services.data_source_manager",
+            fake_manager,
         ):
             await service.subscribe(["AAPL"], test_callback)
             await service.start()

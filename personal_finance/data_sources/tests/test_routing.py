@@ -1,6 +1,6 @@
 """Symbol routing: B3 tickers -> brapi then Yahoo (.SA); Tesouro codes -> Tesouro."""
 
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import MagicMock
 
@@ -59,7 +59,7 @@ class StubAdapter(BaseDataSourceAdapter):
         return PricePoint(
             symbol=symbol,
             price=Decimal(price),
-            timestamp=datetime(2026, 12, 4, tzinfo=timezone.utc),
+            timestamp=datetime(2026, 12, 4, tzinfo=UTC),
             currency=self.currency,
         )
 
@@ -96,7 +96,10 @@ class TestRouteTable:
 def make_service(brapi=None, yahoo_b3=None, tesouro=None, default=None):
     return RoutedDataSourceService(
         routes={
-            "b3": [brapi or StubAdapter("brapi"), yahoo_b3 or StubAdapter("yahoo_b3")],
+            "b3": [
+                brapi or StubAdapter("brapi"),
+                yahoo_b3 or StubAdapter("yahoo_b3"),
+            ],
             "tesouro": [tesouro or StubAdapter("tesouro")],
             "default": [default or StubAdapter("yahoo", currency="USD")],
         },
@@ -116,13 +119,17 @@ class TestRoutedService:
     def test_b3_falls_back_to_yahoo_on_error(self):
         brapi = StubAdapter("brapi", error=DataSourceError("down"))
         yahoo = StubAdapter("yahoo_b3", {"PETR4": "37.80"})
-        point = make_service(brapi=brapi, yahoo_b3=yahoo).get_current_price("PETR4")
+        point = make_service(brapi=brapi, yahoo_b3=yahoo).get_current_price(
+            "PETR4"
+        )
         assert point.price == Decimal("37.80")
 
     def test_b3_falls_back_when_brapi_has_no_quote(self):
         brapi = StubAdapter("brapi", {})
         yahoo = StubAdapter("yahoo_b3", {"PETR4": "37.80"})
-        point = make_service(brapi=brapi, yahoo_b3=yahoo).get_current_price("PETR4")
+        point = make_service(brapi=brapi, yahoo_b3=yahoo).get_current_price(
+            "PETR4"
+        )
         assert point.price == Decimal("37.80")
 
     def test_rate_limited_adapter_is_skipped_for_a_while(self):
@@ -145,7 +152,9 @@ class TestRoutedService:
     def test_us_symbols_keep_default_route(self):
         brapi = StubAdapter("brapi")
         default = StubAdapter("yahoo", {"AAPL": "190"}, currency="USD")
-        point = make_service(brapi=brapi, default=default).get_current_price("AAPL")
+        point = make_service(brapi=brapi, default=default).get_current_price(
+            "AAPL"
+        )
         assert point.currency == "USD"
         assert brapi.calls == []
 
@@ -182,7 +191,9 @@ class TestRoutedService:
         yahoo = StubAdapter("yahoo_b3", {"VALE3": "61"})
         tesouro = StubAdapter("tesouro", {SELIC: "18925.53"})
         default = StubAdapter("yahoo", {"AAPL": "190"}, currency="USD")
-        service = make_service(brapi=brapi, yahoo_b3=yahoo, tesouro=tesouro, default=default)
+        service = make_service(
+            brapi=brapi, yahoo_b3=yahoo, tesouro=tesouro, default=default
+        )
         results = service.bulk_get_current(["PETR4", "VALE3", SELIC, "AAPL"])
         assert {k: str(v.price) for k, v in results.items()} == {
             "PETR4": "37.85",
@@ -196,7 +207,9 @@ class TestRoutedService:
         brapi = StubAdapter("brapi", {"ABCD3": "1"})
         default = StubAdapter("yahoo", {"ABCD3": "2"}, currency="USD")
         service = make_service(brapi=brapi, default=default)
-        assert service.get_current_price("ABCD3", route="default").price == Decimal("2")
+        assert service.get_current_price(
+            "ABCD3", route="default"
+        ).price == Decimal(2)
 
 
 class TestYahooB3Adapter:
@@ -220,12 +233,12 @@ class TestLegacyManagerRouting:
             requested_symbol="PETR4",
             symbol="PETR4",
             price=Decimal("37.85"),
-            timestamp=datetime(2026, 12, 4, 20, 7, tzinfo=timezone.utc),
+            timestamp=datetime(2026, 12, 4, 20, 7, tzinfo=UTC),
             previous_close=Decimal("37.4"),
             day_high=Decimal("38.2"),
             day_low=Decimal("37.1"),
             volume=100,
-            market_cap=Decimal("1"),
+            market_cap=Decimal(1),
         )
 
     def test_placeholder_sources_not_in_default_chain(self):
@@ -239,7 +252,9 @@ class TestLegacyManagerRouting:
     def test_b3_symbol_uses_brapi_source(self):
         brapi = MagicMock()
         brapi.get_quote_details.return_value = {"PETR4": self._quote()}
-        manager = DataSourceManager(brapi_adapter=brapi, tesouro_adapter=MagicMock())
+        manager = DataSourceManager(
+            brapi_adapter=brapi, tesouro_adapter=MagicMock()
+        )
         data = manager.get_current_price("PETR4")
         assert isinstance(data, PriceData)
         assert data.current_price == Decimal("37.85")
@@ -250,12 +265,18 @@ class TestLegacyManagerRouting:
     def test_b3_rate_limit_opens_breaker_and_falls_back(self):
         brapi = MagicMock()
         brapi.get_quote_details.side_effect = RateLimitError("429")
-        manager = DataSourceManager(brapi_adapter=brapi, tesouro_adapter=MagicMock())
+        manager = DataSourceManager(
+            brapi_adapter=brapi, tesouro_adapter=MagicMock()
+        )
         yahoo = manager.routes["b3"][1]
         yahoo.get_current_price = MagicMock(
-            return_value=PriceData(symbol="PETR4", current_price=Decimal("37.8"), currency="BRL")
+            return_value=PriceData(
+                symbol="PETR4", current_price=Decimal("37.8"), currency="BRL"
+            )
         )
-        assert manager.get_current_price("PETR4").current_price == Decimal("37.8")
+        assert manager.get_current_price("PETR4").current_price == Decimal(
+            "37.8"
+        )
         assert not manager.routes["b3"][0].is_available()
 
     def test_tesouro_symbol_uses_tesouro_source_with_metadata(self):
@@ -272,7 +293,9 @@ class TestLegacyManagerRouting:
         )
         tesouro = MagicMock()
         tesouro.get_bond_quotes.return_value = {SELIC: quote}
-        manager = DataSourceManager(brapi_adapter=MagicMock(), tesouro_adapter=tesouro)
+        manager = DataSourceManager(
+            brapi_adapter=MagicMock(), tesouro_adapter=tesouro
+        )
         data = manager.get_current_price("TESOURO-SELIC-01032031")
         assert data.current_price == Decimal("18925.53")
         assert data.currency == "BRL"

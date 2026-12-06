@@ -40,20 +40,28 @@ def portfolio(user):
 class TestSingleCurrency:
     def test_brl_only_portfolio_totals_in_brl(self, portfolio):
         _position(portfolio, "PETR4", "", "37.85", "100", "30", exchange="B3")
-        _position(portfolio, "MXRF11", "", "9.73", "200", "10", asset_type=Asset.ASSET_FII)
+        _position(
+            portfolio,
+            "MXRF11",
+            "",
+            "9.73",
+            "200",
+            "10",
+            asset_type=Asset.ASSET_FII,
+        )
         assert portfolio.base_currency == "BRL"
         assert portfolio.total_value == Decimal("5731.00")
-        assert portfolio.total_cost_basis == Decimal("5000")
+        assert portfolio.total_cost_basis == Decimal(5000)
         assert portfolio.total_return == Decimal("731.00")
         assert portfolio.value_by_currency() == {"BRL": Decimal("5731.00")}
 
     def test_blank_currency_counts_as_usd(self, portfolio):
         _position(portfolio, "AAPL", "", "190", "2", "150", exchange="NASDAQ")
         assert portfolio.base_currency == "USD"
-        assert portfolio.total_value == Decimal("380")
+        assert portfolio.total_value == Decimal(380)
 
     def test_empty_portfolio(self, portfolio):
-        assert portfolio.total_value == Decimal("0")
+        assert portfolio.total_value == Decimal(0)
         assert portfolio.value_by_currency() == {}
         assert portfolio.base_currency is None
 
@@ -62,7 +70,9 @@ class TestSingleCurrency:
 class TestMixedCurrencies:
     @pytest.fixture
     def mixed(self, portfolio):
-        _position(portfolio, "AAPL", "USD", "190", "2", "150", exchange="NASDAQ")
+        _position(
+            portfolio, "AAPL", "USD", "190", "2", "150", exchange="NASDAQ"
+        )
         _position(portfolio, "PETR4", "", "37.85", "100", "30", exchange="B3")
         return portfolio
 
@@ -76,19 +86,25 @@ class TestMixedCurrencies:
     def test_per_currency_subtotals(self, mixed):
         assert mixed.value_by_currency() == {
             "BRL": Decimal("3785.00"),
-            "USD": Decimal("380"),
+            "USD": Decimal(380),
         }
         assert mixed.cost_basis_by_currency() == {
-            "BRL": Decimal("3000"),
-            "USD": Decimal("300"),
+            "BRL": Decimal(3000),
+            "USD": Decimal(300),
         }
 
     def test_serializers_render_subtotals_not_a_sum(self, mixed):
-        for serializer_class in (PortfolioListSerializer, PortfolioDetailSerializer):
+        for serializer_class in (
+            PortfolioListSerializer,
+            PortfolioDetailSerializer,
+        ):
             data = serializer_class(mixed).data
             assert data["total_value"] is None
             assert data["currency"] is None
-            assert data["value_by_currency"] == {"BRL": "3785.00", "USD": "380.00"}
+            assert data["value_by_currency"] == {
+                "BRL": "3785.00",
+                "USD": "380.00",
+            }
 
     def test_allocation_percentages_are_per_currency(self, mixed, user):
         client = APIClient()

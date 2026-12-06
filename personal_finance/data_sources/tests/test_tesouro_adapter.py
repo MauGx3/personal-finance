@@ -26,9 +26,13 @@ SELIC = "tesouro-selic-01032031"
 IPCA = "tesouro-ipca-15052035"
 
 
-def make_adapter(brapi_responses=None, brapi_route=None, csv_text=None, csv_error=None):
+def make_adapter(
+    brapi_responses=None, brapi_route=None, csv_text=None, csv_error=None
+):
     brapi_session = FakeSession(responses=brapi_responses, route=brapi_route)
-    client = BrapiClient(token="t", base_url="https://brapi.dev", session=brapi_session)
+    client = BrapiClient(
+        token="t", base_url="https://brapi.dev", session=brapi_session
+    )
 
     def csv_route(url, params):
         if csv_error:
@@ -52,7 +56,9 @@ class TestSlugs:
         assert not is_tesouro_slug("tesouro-selic-32132031")  # impossible date
 
     def test_parse_slug(self):
-        family, maturity = parse_tesouro_slug("tesouro-ipca-com-juros-semestrais-15052035")
+        family, maturity = parse_tesouro_slug(
+            "tesouro-ipca-com-juros-semestrais-15052035"
+        )
         assert maturity == date(2035, 5, 15)
         assert family == frozenset({"ipca", "juros", "semestrais"})
 
@@ -61,10 +67,19 @@ class TestSlugs:
         [
             ("Tesouro Selic", "tesouro-selic-01032031"),
             ("Tesouro IPCA+", "tesouro-ipca-15052035"),
-            ("Tesouro IPCA+ com Juros Semestrais", "tesouro-ipca-juros-semestrais-15052035"),
-            ("Tesouro Renda+ Aposentadoria Extra", "tesouro-renda-aposentadoria-extra-15122049"),
+            (
+                "Tesouro IPCA+ com Juros Semestrais",
+                "tesouro-ipca-juros-semestrais-15052035",
+            ),
+            (
+                "Tesouro Renda+ Aposentadoria Extra",
+                "tesouro-renda-aposentadoria-extra-15122049",
+            ),
             ("Tesouro Educa+", "tesouro-educa-15122030"),
-            ("Tesouro Prefixado com Juros Semestrais", "tesouro-prefixado-com-juros-semestrais-01012035"),
+            (
+                "Tesouro Prefixado com Juros Semestrais",
+                "tesouro-prefixado-com-juros-semestrais-01012035",
+            ),
         ],
     )
     def test_csv_names_match_slug_families(self, csv_name, slug):
@@ -133,12 +148,19 @@ class TestCurrentPrice:
             [FakeResponse(payload=empty), FakeResponse(payload=empty)]
         )
         adapter.get_bond_quotes(slugs)
-        assert [len(c["params"]["symbols"].split(",")) for c in session.calls] == [20, 5]
+        assert [
+            len(c["params"]["symbols"].split(",")) for c in session.calls
+        ] == [
+            20,
+            5,
+        ]
 
 
 class TestCsvFallback:
     def test_parse_csv(self):
-        rows = list(parse_tesouro_csv(load_text("tesouro_transparente_sample.csv")))
+        rows = list(
+            parse_tesouro_csv(load_text("tesouro_transparente_sample.csv"))
+        )
         assert len(rows) == 6
         selic = rows[1]
         assert selic.bond_type == "Tesouro Selic"
@@ -184,7 +206,7 @@ class TestCsvFallback:
     def test_fallback_fills_only_missing_bonds(self):
         payload = load_json("treasury_indicators.json")
         payload["results"] = [payload["results"][0]]  # brapi misses IPCA
-        adapter, _, csv_session = make_adapter(
+        adapter, _, _csv_session = make_adapter(
             brapi_responses=[FakeResponse(payload=payload)],
             csv_text=load_text("tesouro_transparente_sample.csv"),
         )
@@ -226,7 +248,10 @@ class TestHistorical:
         assert call["url"].endswith("/api/v2/treasury/indicators/history")
         assert call["params"]["symbols"] == SELIC
         assert "startDate" in call["params"]
-        assert [p.date for p in series.data_points] == [date(2026, 12, 3), date(2026, 12, 4)]
+        assert [p.date for p in series.data_points] == [
+            date(2026, 12, 3),
+            date(2026, 12, 4),
+        ]
         assert series.data_points[-1].close_price == Decimal("18925.53")
 
     def test_history_falls_back_to_csv(self):
@@ -261,11 +286,23 @@ class TestListBonds:
     def test_list_bonds_pages(self):
         page1 = {
             "results": load_json("treasury_indicators.json")["results"][:1],
-            "pagination": {"page": 1, "limit": 1, "totalItems": 2, "totalPages": 2, "hasNextPage": True},
+            "pagination": {
+                "page": 1,
+                "limit": 1,
+                "totalItems": 2,
+                "totalPages": 2,
+                "hasNextPage": True,
+            },
         }
         page2 = {
             "results": load_json("treasury_indicators.json")["results"][1:],
-            "pagination": {"page": 2, "limit": 1, "totalItems": 2, "totalPages": 2, "hasNextPage": False},
+            "pagination": {
+                "page": 2,
+                "limit": 1,
+                "totalItems": 2,
+                "totalPages": 2,
+                "hasNextPage": False,
+            },
         }
         adapter, session, _ = make_adapter(
             [FakeResponse(payload=page1), FakeResponse(payload=page2)]

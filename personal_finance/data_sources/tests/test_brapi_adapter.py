@@ -38,13 +38,24 @@ def make_adapter(responses=None, route=None, token="secret-token", batch=1):
 class TestTickerRecognition:
     @pytest.mark.parametrize(
         "symbol",
-        ["PETR4", "VALE3", "ITUB4", "MXRF11", "HGLG11", "TAEE11", "AAPL34", "petr4", "PETR4.SA"],
+        [
+            "PETR4",
+            "VALE3",
+            "ITUB4",
+            "MXRF11",
+            "HGLG11",
+            "TAEE11",
+            "AAPL34",
+            "petr4",
+            "PETR4.SA",
+        ],
     )
     def test_b3_tickers(self, symbol):
         assert is_b3_ticker(symbol)
 
     @pytest.mark.parametrize(
-        "symbol", ["AAPL", "BRK.B", "tesouro-selic-01032031", "PETR", "PETR123", ""]
+        "symbol",
+        ["AAPL", "BRK.B", "tesouro-selic-01032031", "PETR", "PETR123", ""],
     )
     def test_not_b3(self, symbol):
         assert not is_b3_ticker(symbol)
@@ -75,7 +86,9 @@ class TestCurrentPrice:
         assert point.price == Decimal("37.85")
         assert point.currency == "BRL"
         assert point.volume == 41234500
-        assert point.timestamp.year == 2026 and point.timestamp.tzinfo is not None
+        assert (
+            point.timestamp.year == 2026 and point.timestamp.tzinfo is not None
+        )
         call = session.calls[0]
         assert call["url"] == "https://brapi.dev/api/v2/stocks/quote"
         assert call["params"] == {"symbols": "PETR4"}
@@ -89,11 +102,15 @@ class TestCurrentPrice:
         assert quote.previous_close == Decimal("37.4")
         assert quote.day_high == Decimal("38.2")
         assert quote.day_low == Decimal("37.1")
-        assert quote.market_cap == Decimal("492000000000")
+        assert quote.market_cap == Decimal(492000000000)
 
     def test_unknown_ticker_404_returns_none(self):
         adapter, _ = make_adapter(
-            [FakeResponse(404, payload={"error": True, "message": "not found"})]
+            [
+                FakeResponse(
+                    404, payload={"error": True, "message": "not found"}
+                )
+            ]
         )
         assert adapter.get_current_price("ZZZZ3") is None
 
@@ -110,7 +127,8 @@ class TestCurrentPrice:
 
     def test_no_token_sends_no_auth_header(self):
         adapter, session = make_adapter(
-            [FakeResponse(payload=load_json("quote_petr4_vale3.json"))], token=""
+            [FakeResponse(payload=load_json("quote_petr4_vale3.json"))],
+            token="",
         )
         adapter.get_current_price("PETR4")
         assert "Authorization" not in session.calls[0]["headers"]
@@ -125,13 +143,17 @@ class TestBulk:
             [FakeResponse(payload=petr4), FakeResponse(payload=vale3)], batch=1
         )
         results = adapter.bulk_get_current(["PETR4", "VALE3", "PETR4"])
-        assert [c["params"]["symbols"] for c in session.calls] == ["PETR4", "VALE3"]
+        assert [c["params"]["symbols"] for c in session.calls] == [
+            "PETR4",
+            "VALE3",
+        ]
         assert results["PETR4"].price == Decimal("37.85")
         assert results["VALE3"].price == Decimal("61.02")
 
     def test_paid_plan_batches(self):
         adapter, session = make_adapter(
-            [FakeResponse(payload=load_json("quote_petr4_vale3.json"))], batch=10
+            [FakeResponse(payload=load_json("quote_petr4_vale3.json"))],
+            batch=10,
         )
         results = adapter.bulk_get_current(["PETR4", "VALE3"])
         assert len(session.calls) == 1
@@ -153,18 +175,24 @@ class TestBulk:
 
 class TestErrors:
     def test_429_raises_rate_limit(self):
-        adapter, _ = make_adapter([FakeResponse(429, payload={"message": "limit"})])
+        adapter, _ = make_adapter(
+            [FakeResponse(429, payload={"message": "limit"})]
+        )
         with pytest.raises(RateLimitError):
             adapter.get_current_price("PETR4")
 
     @pytest.mark.parametrize("status", [401, 403])
     def test_auth_errors_are_explicit(self, status):
-        adapter, _ = make_adapter([FakeResponse(status, payload={"message": "no"})])
+        adapter, _ = make_adapter(
+            [FakeResponse(status, payload={"message": "no"})]
+        )
         with pytest.raises(BrapiAuthError, match="BRAPI_API_KEY"):
             adapter.get_current_price("PETR4")
 
     def test_server_error(self):
-        adapter, _ = make_adapter([FakeResponse(500, payload={"message": "boom"})])
+        adapter, _ = make_adapter(
+            [FakeResponse(500, payload={"message": "boom"})]
+        )
         with pytest.raises(DataSourceError):
             adapter.get_current_price("PETR4")
 
@@ -174,19 +202,27 @@ class TestErrors:
             adapter.get_current_price("PETR4")
 
     def test_malformed_json(self):
-        adapter, _ = make_adapter([FakeResponse(200, payload=None, text="<html>")])
+        adapter, _ = make_adapter(
+            [FakeResponse(200, payload=None, text="<html>")]
+        )
         with pytest.raises(DataSourceError, match="invalid JSON"):
             adapter.get_current_price("PETR4")
 
     def test_unexpected_shape(self):
-        adapter, _ = make_adapter([FakeResponse(payload={"results": [{"oops": 1}]})])
+        adapter, _ = make_adapter(
+            [FakeResponse(payload={"results": [{"oops": 1}]})]
+        )
         assert adapter.get_current_price("PETR4") is None
 
     def test_token_never_logged(self, caplog):
-        adapter, _ = make_adapter([FakeResponse(500, payload={"message": "x"})])
-        with caplog.at_level(logging.DEBUG):
-            with pytest.raises(DataSourceError) as exc:
-                adapter.get_current_price("PETR4")
+        adapter, _ = make_adapter(
+            [FakeResponse(500, payload={"message": "x"})]
+        )
+        with (
+            caplog.at_level(logging.DEBUG),
+            pytest.raises(DataSourceError) as exc,
+        ):
+            adapter.get_current_price("PETR4")
         assert "secret-token" not in caplog.text
         assert "secret-token" not in str(exc.value)
 
@@ -215,7 +251,9 @@ class TestHistorical:
             adapter.fetch_historical("MXRF11", period="7y")
 
     def test_unknown_ticker_history_is_empty(self):
-        adapter, _ = make_adapter([FakeResponse(404, payload={"message": "nf"})])
+        adapter, _ = make_adapter(
+            [FakeResponse(404, payload={"message": "nf"})]
+        )
         series = adapter.fetch_historical("ZZZZ3")
         assert series.data_points == []
 
@@ -230,4 +268,4 @@ class TestCompanyInfo:
         assert info.name == "Petróleo Brasileiro S.A. - Petrobras"
         assert info.currency == "BRL"
         assert info.exchange == "B3"
-        assert info.market_cap == Decimal("492000000000")
+        assert info.market_cap == Decimal(492000000000)

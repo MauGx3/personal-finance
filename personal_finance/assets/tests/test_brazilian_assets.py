@@ -18,13 +18,17 @@ from personal_finance.assets.serializers import (
 class TestBrazilianAssetDefaults:
     def test_b3_stock_defaults_to_brl(self):
         asset = Asset.objects.create(
-            symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange=Asset.EXCHANGE_B3
+            symbol="PETR4",
+            asset_type=Asset.ASSET_STOCK,
+            exchange=Asset.EXCHANGE_B3,
         )
         assert asset.currency == "BRL"
         assert asset.is_brazilian
 
     def test_fii_defaults_to_b3_and_brl(self):
-        asset = Asset.objects.create(symbol="mxrf11", asset_type=Asset.ASSET_FII)
+        asset = Asset.objects.create(
+            symbol="mxrf11", asset_type=Asset.ASSET_FII
+        )
         assert asset.symbol == "MXRF11"
         assert asset.exchange == Asset.EXCHANGE_B3
         assert asset.currency == "BRL"
@@ -47,7 +51,9 @@ class TestBrazilianAssetDefaults:
 
     def test_yahoo_symbol(self):
         b3 = Asset(symbol="VALE3", asset_type=Asset.ASSET_STOCK, exchange="B3")
-        us = Asset(symbol="AAPL", asset_type=Asset.ASSET_STOCK, exchange="NASDAQ")
+        us = Asset(
+            symbol="AAPL", asset_type=Asset.ASSET_STOCK, exchange="NASDAQ"
+        )
         assert b3.yahoo_symbol == "VALE3.SA"
         assert us.yahoo_symbol == "AAPL"
 
@@ -55,14 +61,14 @@ class TestBrazilianAssetDefaults:
 @pytest.mark.django_db
 class TestTesouroBond:
     def _bond(self, **overrides):
-        fields = dict(
-            symbol="TESOURO-SELIC-01032031",
-            name="Tesouro Selic 2031",
-            asset_type=Asset.ASSET_TESOURO,
-            external_id="tesouro-selic-01032031",
-            maturity_date=date(2031, 3, 1),
-            indexer=Asset.INDEXER_SELIC,
-        )
+        fields = {
+            "symbol": "TESOURO-SELIC-01032031",
+            "name": "Tesouro Selic 2031",
+            "asset_type": Asset.ASSET_TESOURO,
+            "external_id": "tesouro-selic-01032031",
+            "maturity_date": date(2031, 3, 1),
+            "indexer": Asset.INDEXER_SELIC,
+        }
         fields.update(overrides)
         return Asset(**fields)
 
@@ -108,7 +114,9 @@ class TestPriceFields:
         assert asset.price_change_percentage == Decimal("3.3333")
 
     def test_price_change_none_without_previous_close(self):
-        asset = Asset(symbol="X", asset_type=Asset.ASSET_STOCK, current_price=1)
+        asset = Asset(
+            symbol="X", asset_type=Asset.ASSET_STOCK, current_price=1
+        )
         assert asset.price_change is None
         assert asset.price_change_percentage is None
 
@@ -119,7 +127,9 @@ class TestSerializersLoad:
 
     def test_all_asset_serializers_render(self):
         asset = Asset.objects.create(
-            symbol="HGLG11", asset_type=Asset.ASSET_FII, current_price=Decimal("160")
+            symbol="HGLG11",
+            asset_type=Asset.ASSET_FII,
+            current_price=Decimal(160),
         )
         for serializer_class in (
             AssetSerializer,

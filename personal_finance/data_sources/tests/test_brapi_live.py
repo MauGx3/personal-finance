@@ -13,7 +13,10 @@ from decimal import Decimal
 
 import pytest
 
-from personal_finance.data_sources.brapi_adapter import BrapiAdapter, BrapiClient
+from personal_finance.data_sources.brapi_adapter import (
+    BrapiAdapter,
+    BrapiClient,
+)
 from personal_finance.data_sources.tesouro_adapter import TesouroAdapter
 
 pytestmark = [
@@ -34,12 +37,14 @@ def test_live_quote_sandbox_tickers():
     for ticker in ("PETR4", "VALE3"):
         point = adapter.get_current_price(ticker)
         assert point is not None, f"no quote for {ticker}"
-        assert point.price > Decimal("0")
+        assert point.price > Decimal(0)
         assert point.currency == "BRL"
 
 
 def test_live_history():
-    series = BrapiAdapter(client=_client()).fetch_historical("PETR4", "5d", "1d")
+    series = BrapiAdapter(client=_client()).fetch_historical(
+        "PETR4", "5d", "1d"
+    )
     assert series.data_points
     dates = [p.date for p in series.data_points]
     assert dates == sorted(dates)
@@ -50,4 +55,4 @@ def test_live_tesouro_list_and_quote():
     bonds = adapter.list_bonds(max_pages=1)
     assert bonds, "treasury list is empty"
     quote = adapter.get_bond_quotes([bonds[0].slug])[bonds[0].slug]
-    assert quote is not None and quote.valuation_price > Decimal("0")
+    assert quote is not None and quote.valuation_price > Decimal(0)

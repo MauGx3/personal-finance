@@ -1,6 +1,6 @@
 """Scheduled refresh of B3 quotes and Tesouro Direto prices."""
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import MagicMock, patch
 
@@ -10,7 +10,10 @@ from django.utils import timezone as dj_timezone
 
 from personal_finance.assets.models import Asset, Holding
 from personal_finance.data_sources import tasks
-from personal_finance.data_sources.adapter import DataSourceError, RateLimitError
+from personal_finance.data_sources.adapter import (
+    DataSourceError,
+    RateLimitError,
+)
 from personal_finance.data_sources.services import PriceData
 from personal_finance.data_sources.tesouro_adapter import TesouroBondQuote
 
@@ -26,7 +29,7 @@ def _clear_cache():
 
 def _held(user, **fields):
     asset = Asset.objects.create(**fields)
-    Holding.objects.create(user=user, asset=asset, quantity=Decimal("10"))
+    Holding.objects.create(user=user, asset=asset, quantity=Decimal(10))
     return asset
 
 
@@ -39,7 +42,7 @@ def _price(symbol, price, source="brapi"):
         day_low=Decimal(price) - 2,
         volume=100,
         currency="BRL",
-        last_updated=datetime(2026, 12, 4, 20, 7, tzinfo=timezone.utc),
+        last_updated=datetime(2026, 12, 4, 20, 7, tzinfo=UTC),
         source=source,
     )
 
@@ -62,24 +65,42 @@ def _bond_quote(base_day=date(2026, 12, 4), price="18925.53"):
 @pytest.mark.django_db
 class TestRefreshB3Quotes:
     def test_updates_held_b3_assets_only(self, user):
-        petr = _held(user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3")
-        _held(user, symbol="AAPL", asset_type=Asset.ASSET_STOCK, exchange="NASDAQ")
-        Asset.objects.create(symbol="VALE3", asset_type=Asset.ASSET_STOCK, exchange="B3")
+        petr = _held(
+            user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3"
+        )
+        _held(
+            user,
+            symbol="AAPL",
+            asset_type=Asset.ASSET_STOCK,
+            exchange="NASDAQ",
+        )
+        Asset.objects.create(
+            symbol="VALE3", asset_type=Asset.ASSET_STOCK, exchange="B3"
+        )
         manager = MagicMock()
         manager.get_current_price.side_effect = lambda s: _price(s, "37.85")
         with patch.object(tasks, "data_source_manager", manager):
             result = tasks.refresh_b3_quotes()
-        assert [c.args[0] for c in manager.get_current_price.call_args_list] == ["PETR4"]
+        assert [
+            c.args[0] for c in manager.get_current_price.call_args_list
+        ] == ["PETR4"]
         petr.refresh_from_db()
         assert petr.current_price == Decimal("37.85")
         assert petr.previous_close == Decimal("36.85")
         assert petr.data_source == "brapi"
         assert petr.currency == "BRL"
-        assert result == {"updated": 1, "skipped": 0, "failed": 0, "stopped_early": False}
+        assert result == {
+            "updated": 1,
+            "skipped": 0,
+            "failed": 0,
+            "stopped_early": False,
+        }
 
     def test_skips_recently_updated(self, user):
-        asset = _held(user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3")
-        asset.update_price_data(price=Decimal("37"), source="brapi")
+        asset = _held(
+            user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3"
+        )
+        asset.update_price_data(price=Decimal(37), source="brapi")
         manager = MagicMock()
         with patch.object(tasks, "data_source_manager", manager):
             result = tasks.refresh_b3_quotes()
@@ -87,17 +108,21 @@ class TestRefreshB3Quotes:
         assert result["skipped"] == 1
 
     def test_force_ignores_freshness(self, user):
-        asset = _held(user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3")
-        asset.update_price_data(price=Decimal("37"), source="brapi")
+        asset = _held(
+            user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3"
+        )
+        asset.update_price_data(price=Decimal(37), source="brapi")
         manager = MagicMock()
         manager.get_current_price.return_value = _price("PETR4", "38")
         with patch.object(tasks, "data_source_manager", manager):
             assert tasks.refresh_b3_quotes(force=True)["updated"] == 1
 
     def test_missing_price_counts_as_failed_and_keeps_old_value(self, user):
-        asset = _held(user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3")
+        asset = _held(
+            user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3"
+        )
         Asset.objects.filter(pk=asset.pk).update(
-            current_price=Decimal("30"),
+            current_price=Decimal(30),
             last_price_update=dj_timezone.now() - timedelta(days=1),
         )
         manager = MagicMock()
@@ -105,15 +130,22 @@ class TestRefreshB3Quotes:
         with patch.object(tasks, "data_source_manager", manager):
             result = tasks.refresh_b3_quotes()
         asset.refresh_from_db()
-        assert asset.current_price == Decimal("30")
+        assert asset.current_price == Decimal(30)
         assert result["failed"] == 1
 
     def test_stops_when_every_b3_source_is_exhausted(self, user):
         for ticker in ("PETR4", "VALE3", "ITUB4"):
-            _held(user, symbol=ticker, asset_type=Asset.ASSET_STOCK, exchange="B3")
+            _held(
+                user,
+                symbol=ticker,
+                asset_type=Asset.ASSET_STOCK,
+                exchange="B3",
+            )
         manager = MagicMock()
         manager.get_current_price.return_value = None
-        manager.routes = {"b3": [MagicMock(is_available=MagicMock(return_value=False))]}
+        manager.routes = {
+            "b3": [MagicMock(is_available=MagicMock(return_value=False))]
+        }
         with patch.object(tasks, "data_source_manager", manager):
             result = tasks.refresh_b3_quotes()
         manager.get_current_price.assert_not_called()
@@ -129,7 +161,9 @@ class TestRefreshB3Quotes:
         assert fii.current_price == Decimal("9.73")
 
     def test_overlapping_run_is_skipped(self, user):
-        _held(user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3")
+        _held(
+            user, symbol="PETR4", asset_type=Asset.ASSET_STOCK, exchange="B3"
+        )
         cache.add(tasks.B3_LOCK_KEY, True, 60)
         manager = MagicMock()
         with patch.object(tasks, "data_source_manager", manager):
@@ -210,8 +244,14 @@ class TestSchedule:
         schedule = app.conf.beat_schedule
         b3 = schedule["refresh-b3-quotes"]
         tesouro = schedule["refresh-tesouro-prices"]
-        assert b3["task"] == "personal_finance.data_sources.tasks.refresh_b3_quotes"
-        assert tesouro["task"] == "personal_finance.data_sources.tasks.refresh_tesouro_prices"
+        assert (
+            b3["task"]
+            == "personal_finance.data_sources.tasks.refresh_b3_quotes"
+        )
+        assert (
+            tesouro["task"]
+            == "personal_finance.data_sources.tasks.refresh_tesouro_prices"
+        )
         # Trading hours, weekdays only.
         assert b3["schedule"].day_of_week == {1, 2, 3, 4, 5}
         assert min(b3["schedule"].hour) >= 10

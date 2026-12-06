@@ -80,6 +80,7 @@ from .adapter import (
     RateLimitError,
     InvalidSymbolError,
     currency_for_yahoo_symbol,
+    _is_missing,
 )
 from .brapi_adapter import BrapiAdapter, is_b3_ticker
 from .tesouro_adapter import TesouroAdapter, is_tesouro_slug
@@ -456,25 +457,37 @@ class YahooB3Adapter(BaseDataSourceAdapter):
     def supports_symbol(self, symbol: str) -> bool:
         return is_b3_ticker(symbol)
 
-    def _rekey(self, point: Optional[PricePoint], symbol: str) -> Optional[PricePoint]:
+    def _rekey(
+        self, point: Optional[PricePoint], symbol: str
+    ) -> Optional[PricePoint]:
         if point is not None:
             point.symbol = self._plain(symbol.strip().upper())
             point.currency = "BRL"
         return point
 
     def get_current_price(self, symbol: str) -> Optional[PricePoint]:
-        return self._rekey(self.inner.get_current_price(self._to_yahoo(symbol)), symbol)
+        return self._rekey(
+            self.inner.get_current_price(self._to_yahoo(symbol)), symbol
+        )
 
-    def bulk_get_current(self, symbols: List[str]) -> Dict[str, Optional[PricePoint]]:
+    def bulk_get_current(
+        self, symbols: List[str]
+    ) -> Dict[str, Optional[PricePoint]]:
         mapping = {self._to_yahoo(s): s for s in symbols}
         raw = self.inner.bulk_get_current(list(mapping))
         return {
-            self._plain(mapping.get(k, k).strip().upper()): self._rekey(v, mapping.get(k, k))
+            self._plain(mapping.get(k, k).strip().upper()): self._rekey(
+                v, mapping.get(k, k)
+            )
             for k, v in raw.items()
         }
 
-    def fetch_historical(self, symbol: str, period: str = "1y", interval: str = "1d"):
-        series = self.inner.fetch_historical(self._to_yahoo(symbol), period, interval)
+    def fetch_historical(
+        self, symbol: str, period: str = "1y", interval: str = "1d"
+    ):
+        series = self.inner.fetch_historical(
+            self._to_yahoo(symbol), period, interval
+        )
         plain = self._plain(symbol.strip().upper())
         series.symbol = plain
         for point in series.data_points:
@@ -540,21 +553,35 @@ class RoutedDataSourceService:
         return f"routed_rate_limited:{adapter.name}"
 
     def _remember(self, route: str, symbol: str, point: PricePoint) -> None:
-        cache.set(self._cache_key(route, symbol), point, self.cache_seconds.get(route, 300))
-        cache.set(self._last_known_key(route, symbol), point, LAST_KNOWN_PRICE_SECONDS)
+        cache.set(
+            self._cache_key(route, symbol),
+            point,
+            self.cache_seconds.get(route, 300),
+        )
+        cache.set(
+            self._last_known_key(route, symbol),
+            point,
+            LAST_KNOWN_PRICE_SECONDS,
+        )
 
     def _available(self, adapter: BaseDataSourceAdapter) -> bool:
         return not cache.get(self._cooldown_key(adapter))
 
-    def _on_error(self, adapter: BaseDataSourceAdapter, exc: Exception, what: str) -> None:
+    def _on_error(
+        self, adapter: BaseDataSourceAdapter, exc: Exception, what: str
+    ) -> None:
         if isinstance(exc, RateLimitError):
-            cache.set(self._cooldown_key(adapter), True, RATE_LIMIT_COOLDOWN_SECONDS)
+            cache.set(
+                self._cooldown_key(adapter), True, RATE_LIMIT_COOLDOWN_SECONDS
+            )
             logger.warning(
                 f"{adapter.name} rate limited; skipping it for "
                 f"{RATE_LIMIT_COOLDOWN_SECONDS // 60} min"
             )
         else:
-            logger.warning(f"{adapter.name} failed for {what}: {type(exc).__name__}: {exc}")
+            logger.warning(
+                f"{adapter.name} failed for {what}: {type(exc).__name__}: {exc}"
+            )
 
     def _resolve(self, symbol: str, route: Optional[str]) -> tuple:
         normalized = _normalize_symbol(symbol)
@@ -567,7 +594,9 @@ class RoutedDataSourceService:
 
     # -- public API -------------------------------------------------------
 
-    def get_current_price(self, symbol: str, route: Optional[str] = None) -> Optional[PricePoint]:
+    def get_current_price(
+        self, symbol: str, route: Optional[str] = None
+    ) -> Optional[PricePoint]:
         """Latest price, trying the route's providers in order.
 
         Returns None if every provider answered "unknown symbol". Raises
@@ -605,12 +634,16 @@ class RoutedDataSourceService:
         if errors:
             last = _cached(self._last_known_key(route, symbol), PricePoint)
             if last:
-                logger.warning(f"All providers failed for {symbol}; using last known price")
+                logger.warning(
+                    f"All providers failed for {symbol}; using last known price"
+                )
                 return last
             raise DataSourceError(f"No provider could price {symbol}")
         return None
 
-    def bulk_get_current(self, symbols: List[str]) -> Dict[str, Optional[PricePoint]]:
+    def bulk_get_current(
+        self, symbols: List[str]
+    ) -> Dict[str, Optional[PricePoint]]:
         """Prices for many symbols; each route is asked in bulk, gaps go down the chain."""
         results: Dict[str, Optional[PricePoint]] = {}
         pending: Dict[str, List[str]] = {}
@@ -641,11 +674,17 @@ class RoutedDataSourceService:
                         self._remember(route, symbol, point)
                         wanted.remove(symbol)
             for symbol in wanted:
-                results[symbol] = _cached(self._last_known_key(route, symbol), PricePoint)
+                results[symbol] = _cached(
+                    self._last_known_key(route, symbol), PricePoint
+                )
         return results
 
     def fetch_historical(
-        self, symbol: str, period: str = "1y", interval: str = "1d", route: Optional[str] = None
+        self,
+        symbol: str,
+        period: str = "1y",
+        interval: str = "1d",
+        route: Optional[str] = None,
     ) -> HistoricalSeries:
         route, symbol = self._resolve(symbol, route)
         if not symbol:
@@ -668,12 +707,19 @@ class RoutedDataSourceService:
                 cache.set(key, series, self.cache_seconds.get(route, 300) * 4)
                 return series
         if last_error:
-            raise DataSourceError(f"No provider has history for {symbol}: {last_error}")
+            raise DataSourceError(
+                f"No provider has history for {symbol}: {last_error}"
+            )
         return HistoricalSeries(
-            symbol=symbol, data_points=[], start_date=date.today(), end_date=date.today()
+            symbol=symbol,
+            data_points=[],
+            start_date=date.today(),
+            end_date=date.today(),
         )
 
-    def get_company_info(self, symbol: str, route: Optional[str] = None) -> Optional[CompanyInfo]:
+    def get_company_info(
+        self, symbol: str, route: Optional[str] = None
+    ) -> Optional[CompanyInfo]:
         route, symbol = self._resolve(symbol, route)
         if not symbol:
             return None
@@ -837,7 +883,9 @@ class YahooFinanceSource(DataSourceBase):
             # Two sessions give today's bar plus the previous close.
             hist = yf.Ticker(symbol).history(period="5d", interval="1d")
             if hist is None or hist.empty:
-                logger.warning("Yahoo Finance has no recent data for %s", symbol)
+                logger.warning(
+                    "Yahoo Finance has no recent data for %s", symbol
+                )
                 self._record_success()
                 return None
 
@@ -852,7 +900,7 @@ class YahooFinanceSource(DataSourceBase):
                 previous_close=previous_close,
                 day_high=Decimal(str(last["High"])),
                 day_low=Decimal(str(last["Low"])),
-                volume=int(volume) if volume == volume and volume else None,
+                volume=None if _is_missing(volume) else int(volume),
                 currency=currency_for_yahoo_symbol(symbol),
                 last_updated=hist.index[-1].to_pydatetime(),
                 source="yahoo_finance",
@@ -936,9 +984,13 @@ class _YahooB3Source(YahooFinanceSource):
             data.source = "yahoo_finance"
         return data
 
-    def get_historical_data(self, symbol: str, start_date: date, end_date: date) -> List[HistoricalData]:
+    def get_historical_data(
+        self, symbol: str, start_date: date, end_date: date
+    ) -> List[HistoricalData]:
         ticker = _route_symbol(ROUTE_B3, symbol)
-        rows = super().get_historical_data(f"{ticker}.SA", start_date, end_date)
+        rows = super().get_historical_data(
+            f"{ticker}.SA", start_date, end_date
+        )
         for row in rows:
             row.symbol = ticker
         return rows
@@ -963,7 +1015,9 @@ class StockdexSource(DataSourceBase):
             # Not implemented. This used to return a fixed 100.50, which made
             # any symbol Yahoo could not price look valid. No price is safer
             # than an invented one; implement a real stockdex call to enable.
-            logger.debug("Stockdx source not implemented; no price for %s", symbol)
+            logger.debug(
+                "Stockdx source not implemented; no price for %s", symbol
+            )
             return None
 
         except Exception as e:
@@ -1016,7 +1070,9 @@ class AlphaVantageSource(DataSourceBase):
         try:
             # Not implemented. This used to return a fixed 101.00 (see
             # StockdexSource); it now returns no price until a real call exists.
-            logger.debug("Alpha Vantage source not implemented; no price for %s", symbol)
+            logger.debug(
+                "Alpha Vantage source not implemented; no price for %s", symbol
+            )
             return None
 
         except Exception as e:
@@ -1092,20 +1148,38 @@ class BrapiSource(DataSourceBase):
             currency=quote.currency,
             last_updated=quote.timestamp,
             source="brapi",
-            metadata={"renamed_to": quote.symbol} if quote.symbol != quote.requested_symbol else None,
+            metadata={"renamed_to": quote.symbol}
+            if quote.symbol != quote.requested_symbol
+            else None,
         )
 
-    def get_historical_data(self, symbol: str, start_date: date, end_date: date) -> List[HistoricalData]:
+    def get_historical_data(
+        self, symbol: str, start_date: date, end_date: date
+    ) -> List[HistoricalData]:
         if not self.is_available():
             return []
         days = (date.today() - start_date).days
         period = next(
-            (p for p, d in (("5d", 5), ("1mo", 31), ("3mo", 92), ("6mo", 183), ("1y", 366),
-                            ("2y", 731), ("5y", 1827), ("10y", 3653)) if days <= d),
+            (
+                p
+                for p, d in (
+                    ("5d", 5),
+                    ("1mo", 31),
+                    ("3mo", 92),
+                    ("6mo", 183),
+                    ("1y", 366),
+                    ("2y", 731),
+                    ("5y", 1827),
+                    ("10y", 3653),
+                )
+                if days <= d
+            ),
             "max",
         )
         try:
-            series = self.adapter.fetch_historical(_route_symbol(ROUTE_B3, symbol), period, "1d")
+            series = self.adapter.fetch_historical(
+                _route_symbol(ROUTE_B3, symbol), period, "1d"
+            )
         except DataSourceError as exc:
             self._fail(exc)
             raise
@@ -1117,10 +1191,17 @@ class BrapiSource(DataSourceBase):
 
     def get_company_info(self, symbol: str) -> Optional[Dict[str, Any]]:
         info = self.adapter.get_company_info(_route_symbol(ROUTE_B3, symbol))
-        return None if info is None else {
-            "symbol": info.symbol, "name": info.name, "market_cap": info.market_cap,
-            "currency": info.currency, "exchange": info.exchange,
-        }
+        return (
+            None
+            if info is None
+            else {
+                "symbol": info.symbol,
+                "name": info.name,
+                "market_cap": info.market_cap,
+                "currency": info.currency,
+                "exchange": info.exchange,
+            }
+        )
 
 
 class TesouroSource(DataSourceBase):
@@ -1160,11 +1241,15 @@ class TesouroSource(DataSourceBase):
             metadata={"tesouro": quote.as_metadata()},
         )
 
-    def get_historical_data(self, symbol: str, start_date: date, end_date: date) -> List[HistoricalData]:
+    def get_historical_data(
+        self, symbol: str, start_date: date, end_date: date
+    ) -> List[HistoricalData]:
         if not self.is_available():
             return []
         try:
-            series = self.adapter.fetch_historical(_route_symbol(ROUTE_TESOURO, symbol), "max", "1d")
+            series = self.adapter.fetch_historical(
+                _route_symbol(ROUTE_TESOURO, symbol), "max", "1d"
+            )
         except DataSourceError:
             self._record_failure()
             raise
@@ -1175,18 +1260,33 @@ class TesouroSource(DataSourceBase):
         return []
 
     def get_company_info(self, symbol: str) -> Optional[Dict[str, Any]]:
-        info = self.adapter.get_company_info(_route_symbol(ROUTE_TESOURO, symbol))
-        return None if info is None else {
-            "symbol": info.symbol, "name": info.name,
-            "currency": info.currency, "exchange": info.exchange,
-        }
+        info = self.adapter.get_company_info(
+            _route_symbol(ROUTE_TESOURO, symbol)
+        )
+        return (
+            None
+            if info is None
+            else {
+                "symbol": info.symbol,
+                "name": info.name,
+                "currency": info.currency,
+                "exchange": info.exchange,
+            }
+        )
 
 
-def _history_rows(points: List[HistoricalPricePoint], start: date, end: date) -> List[HistoricalData]:
+def _history_rows(
+    points: List[HistoricalPricePoint], start: date, end: date
+) -> List[HistoricalData]:
     return [
         HistoricalData(
-            symbol=p.symbol, date=p.date, open_price=p.open_price, high_price=p.high_price,
-            low_price=p.low_price, close_price=p.close_price, adjusted_close=p.adjusted_close,
+            symbol=p.symbol,
+            date=p.date,
+            open_price=p.open_price,
+            high_price=p.high_price,
+            low_price=p.low_price,
+            close_price=p.close_price,
+            adjusted_close=p.adjusted_close,
             volume=p.volume,
         )
         for p in points

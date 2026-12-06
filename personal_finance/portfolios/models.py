@@ -67,7 +67,8 @@ class Portfolio(TimestampedModel):
         totals: dict[str, Decimal] = {}
         for position in self._active_positions():
             totals[position.currency] = (
-                totals.get(position.currency, Decimal("0")) + position.current_value
+                totals.get(position.currency, Decimal("0"))
+                + position.current_value
             )
         return dict(sorted(totals.items()))
 
@@ -84,7 +85,9 @@ class Portfolio(TimestampedModel):
     @property
     def base_currency(self) -> Optional[str]:
         """The portfolio's currency if all positions share one, else None."""
-        currencies = {position.currency for position in self._active_positions()}
+        currencies = {
+            position.currency for position in self._active_positions()
+        }
         return currencies.pop() if len(currencies) == 1 else None
 
     @property

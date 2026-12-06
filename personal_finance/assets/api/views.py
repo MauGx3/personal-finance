@@ -442,7 +442,9 @@ class AssetViewSet(viewsets.ModelViewSet):
 
         try:
             # Tesouro bonds are priced by bond code, everything else by ticker.
-            price_data = data_source_manager.get_current_price(asset.pricing_symbol)
+            price_data = data_source_manager.get_current_price(
+                asset.pricing_symbol
+            )
 
             if price_data:
                 if price_data.metadata and "tesouro" in price_data.metadata:
@@ -462,7 +464,9 @@ class AssetViewSet(viewsets.ModelViewSet):
                 )
 
                 # Also refresh basic asset info if available
-                asset_info = data_source_manager.get_asset_info(asset.pricing_symbol)
+                asset_info = data_source_manager.get_asset_info(
+                    asset.pricing_symbol
+                )
                 if asset_info:
                     if asset_info.get("name"):
                         asset.name = asset_info["name"]
@@ -508,7 +512,9 @@ class AssetViewSet(viewsets.ModelViewSet):
                 quotes = TesouroAdapter().list_bonds()
             except DataSourceError:
                 return Response(
-                    {"error": "Tesouro Direto bond list is unavailable right now"},
+                    {
+                        "error": "Tesouro Direto bond list is unavailable right now"
+                    },
                     status=status.HTTP_503_SERVICE_UNAVAILABLE,
                 )
 
@@ -529,7 +535,9 @@ class AssetViewSet(viewsets.ModelViewSet):
                     "on_sale": q.is_on_sale,
                     "base_date": q.base_date.isoformat(),
                 }
-                for q in sorted(quotes, key=lambda q: (q.bond_type, q.maturity_date))
+                for q in sorted(
+                    quotes, key=lambda q: (q.bond_type, q.maturity_date)
+                )
             ]
             cache.set(
                 cache_key,

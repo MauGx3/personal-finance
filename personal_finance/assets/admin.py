@@ -16,7 +16,13 @@ class AssetAdmin(admin.ModelAdmin):
         "is_active",
     )
     search_fields = ("symbol", "name", "isin", "cusip", "external_id")
-    list_filter = ("asset_type", "exchange", "currency", "indexer", "is_active")
+    list_filter = (
+        "asset_type",
+        "exchange",
+        "currency",
+        "indexer",
+        "is_active",
+    )
     readonly_fields = (
         "current_price",
         "previous_close",

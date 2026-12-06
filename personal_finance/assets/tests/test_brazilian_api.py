@@ -36,7 +36,12 @@ class TestCreateViaApi:
     def test_create_b3_stock(self, api):
         response = api.post(
             "/api/assets/",
-            {"symbol": "petr4", "name": "Petrobras PN", "asset_type": "STOCK", "exchange": "B3"},
+            {
+                "symbol": "petr4",
+                "name": "Petrobras PN",
+                "asset_type": "STOCK",
+                "exchange": "B3",
+            },
             format="json",
         )
         assert response.status_code == 201, response.content
@@ -73,7 +78,12 @@ class TestCreateViaApi:
     def test_tesouro_bond_needs_valid_code(self, api):
         response = api.post(
             "/api/assets/",
-            {"symbol": "X", "asset_type": "TESOURO_DIRETO", "external_id": "selic-2031", "maturity_date": "2031-03-01"},
+            {
+                "symbol": "X",
+                "asset_type": "TESOURO_DIRETO",
+                "external_id": "selic-2031",
+                "maturity_date": "2031-03-01",
+            },
             format="json",
         )
         assert response.status_code == 400
@@ -82,7 +92,12 @@ class TestCreateViaApi:
     def test_tesouro_maturity_must_match_code(self, api):
         response = api.post(
             "/api/assets/",
-            {"symbol": "X", "asset_type": "TESOURO_DIRETO", "external_id": SELIC, "maturity_date": "2030-01-01"},
+            {
+                "symbol": "X",
+                "asset_type": "TESOURO_DIRETO",
+                "external_id": SELIC,
+                "maturity_date": "2030-01-01",
+            },
             format="json",
         )
         assert response.status_code == 400
@@ -93,7 +108,9 @@ class TestCreateViaApi:
 class TestFilteringAndDetail:
     def test_filter_brazilian_types(self, api):
         Asset.objects.create(symbol="MXRF11", asset_type=Asset.ASSET_FII)
-        Asset.objects.create(symbol="AAPL", asset_type=Asset.ASSET_STOCK, exchange="NASDAQ")
+        Asset.objects.create(
+            symbol="AAPL", asset_type=Asset.ASSET_STOCK, exchange="NASDAQ"
+        )
         body = api.get("/api/assets/?asset_type=FII").json()
         rows = body["results"] if isinstance(body, dict) else body
         assert [a["symbol"] for a in rows] == ["MXRF11"]
@@ -106,15 +123,20 @@ class TestFilteringAndDetail:
             asset_type=Asset.ASSET_TESOURO,
             external_id=SELIC,
             maturity_date=date(2031, 3, 1),
-            current_price=Decimal("1"),
+            current_price=Decimal(1),
         )
         Asset.objects.filter(pk=bond.pk).update(
             last_price_update=timezone.now() - timedelta(days=10)
         )
         data = api.get(f"/api/assets/{bond.pk}/").json()
         assert data["is_price_stale"] is True
-        Asset.objects.filter(pk=bond.pk).update(last_price_update=timezone.now())
-        assert api.get(f"/api/assets/{bond.pk}/").json()["is_price_stale"] is False
+        Asset.objects.filter(pk=bond.pk).update(
+            last_price_update=timezone.now()
+        )
+        assert (
+            api.get(f"/api/assets/{bond.pk}/").json()["is_price_stale"]
+            is False
+        )
 
 
 @pytest.mark.django_db
@@ -135,7 +157,9 @@ class TestRefreshData:
             metadata={"tesouro": {"sell_rate": "0.09"}},
         )
         manager.get_asset_info.return_value = None
-        with patch("personal_finance.assets.api.views.data_source_manager", manager):
+        with patch(
+            "personal_finance.assets.api.views.data_source_manager", manager
+        ):
             response = api.post(f"/api/assets/{bond.pk}/refresh_data/")
         assert response.status_code == 200, response.content
         manager.get_current_price.assert_called_once_with(SELIC)
@@ -161,9 +185,14 @@ class TestTesouroPicker:
                 rate_type="spreadOverSelic",
             )
         ]
-        with patch("personal_finance.assets.api.views.TesouroAdapter", return_value=adapter):
+        with patch(
+            "personal_finance.assets.api.views.TesouroAdapter",
+            return_value=adapter,
+        ):
             response = api.get("/api/assets/tesouro_bonds/")
-            api.get("/api/assets/tesouro_bonds/")  # second call served from cache
+            api.get(
+                "/api/assets/tesouro_bonds/"
+            )  # second call served from cache
         assert response.status_code == 200, response.content
         bond = response.json()[0]
         assert bond == {
@@ -186,7 +215,10 @@ class TestTesouroPicker:
 
         adapter = MagicMock()
         adapter.list_bonds.side_effect = DataSourceError("down")
-        with patch("personal_finance.assets.api.views.TesouroAdapter", return_value=adapter):
+        with patch(
+            "personal_finance.assets.api.views.TesouroAdapter",
+            return_value=adapter,
+        ):
             response = api.get("/api/assets/tesouro_bonds/")
         assert response.status_code == 503
 
@@ -194,7 +226,15 @@ class TestTesouroPicker:
 @pytest.mark.django_db
 class TestForm:
     def test_form_validates_b3_ticker(self):
-        form = AssetForm(data={"symbol": "PETROBRAS", "asset_type": "STOCK", "exchange": "B3", "metadata": "{}", "is_active": True})
+        form = AssetForm(
+            data={
+                "symbol": "PETROBRAS",
+                "asset_type": "STOCK",
+                "exchange": "B3",
+                "metadata": "{}",
+                "is_active": True,
+            }
+        )
         assert not form.is_valid()
         assert "symbol" in form.errors
 

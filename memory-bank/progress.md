@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2025-09-28
+Last updated: 2026-12-06
 
 ## What works
 
@@ -8,10 +8,12 @@ Last updated: 2025-09-28
 - Docs scaffold (Sphinx) and multiple usage guides present.
 - Docker/Compose definitions for local and production.
 - Memory Bank initialized with core context and tasks.
+- Market data: yfinance (TASK003), brapi.dev for B3 stocks/FIIs and Tesouro
+  Direto with official CSV fallback, symbol routing, scheduled refresh, and
+  per-currency portfolio valuation (TASK007).
 
 ## What's left to build
 
-- Data source service (yfinance adapter) with tests (TASK003)
 - Realtime streaming/polling service (TASK004)
 - DataProfiler services & validators (TASK005)
 - Finalize Portainer PR metadata (labels/reviewers) (TASK002)

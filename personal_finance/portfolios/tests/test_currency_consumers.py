@@ -36,7 +36,9 @@ class TestAnalyticsAllocation:
         portfolio = Portfolio.objects.create(user=user, name="BR")
         _position(portfolio, "PETR4", "B3", "40", "75", sector="Energy")
         _position(portfolio, "ITUB4", "B3", "25", "40", sector="Financials")
-        result = PerformanceAnalytics().calculate_portfolio_allocation(portfolio)
+        result = PerformanceAnalytics().calculate_portfolio_allocation(
+            portfolio
+        )
         assert result["currency"] == {"BRL": 100.0}
         assert result["individual_assets"] == {"PETR4": 75.0, "ITUB4": 25.0}
         assert result["multi_currency"] is False
@@ -46,9 +48,15 @@ class TestAnalyticsAllocation:
         _position(portfolio, "AAPL", "NASDAQ", "200", "1")
         _position(portfolio, "MSFT", "NASDAQ", "100", "2")
         _position(portfolio, "PETR4", "B3", "40", "10")
-        result = PerformanceAnalytics().calculate_portfolio_allocation(portfolio)
+        result = PerformanceAnalytics().calculate_portfolio_allocation(
+            portfolio
+        )
         assert result["multi_currency"] is True
-        assert result["individual_assets"] == {"AAPL": 50.0, "MSFT": 50.0, "PETR4": 100.0}
+        assert result["individual_assets"] == {
+            "AAPL": 50.0,
+            "MSFT": 50.0,
+            "PETR4": 100.0,
+        }
         assert result["currency"] == {}
         assert result["currency_values"] == {"BRL": "400.00", "USD": "400.00"}
 
@@ -73,6 +81,8 @@ class TestDashboardSummary:
         _position(br, "PETR4", "B3", "40", "10")
         client = Client()
         client.force_login(user)
-        data = client.get(reverse("visualization:dashboard_summary_api")).json()
+        data = client.get(
+            reverse("visualization:dashboard_summary_api")
+        ).json()
         assert data["total_value"] == 400.0
         assert data["currency"] == "BRL"

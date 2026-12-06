@@ -54,7 +54,9 @@ class PortfolioAdmin(admin.ModelAdmin):
         # One line per currency; amounts in different currencies are not added.
         return format_html(
             "<strong>{}</strong>",
-            " + ".join(f"{code} {amount:,.2f}" for code, amount in totals.items()),
+            " + ".join(
+                f"{code} {amount:,.2f}" for code, amount in totals.items()
+            ),
         )
 
     @admin.display(description="Total Return")

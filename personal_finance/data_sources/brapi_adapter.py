@@ -13,10 +13,11 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
-from typing import Any, Iterable
+from typing import Any
 
 import requests
 
@@ -33,7 +34,12 @@ from .adapter import (
     InvalidSymbolError,
     RateLimitError,
 )
-from .types import CompanyInfo, HistoricalPricePoint, HistoricalSeries, PricePoint
+from .types import (
+    CompanyInfo,
+    HistoricalPricePoint,
+    HistoricalSeries,
+    PricePoint,
+)
 
 DEFAULT_BASE_URL = "https://brapi.dev"
 DEFAULT_TIMEOUT_SECONDS = 10
@@ -45,10 +51,34 @@ _B3_TICKER_RE = re.compile(r"^[A-Z]{4}[0-9]{1,2}[A-Z]?$")
 
 # Values accepted by /api/v2/stocks/historical (OpenAPI enums).
 VALID_RANGES = {
-    "1d", "2d", "5d", "7d", "1mo", "3mo", "6mo", "1y", "2y", "5y", "10y", "ytd", "max",
+    "1d",
+    "2d",
+    "5d",
+    "7d",
+    "1mo",
+    "3mo",
+    "6mo",
+    "1y",
+    "2y",
+    "5y",
+    "10y",
+    "ytd",
+    "max",
 }
 VALID_INTERVALS = {
-    "1m", "2m", "5m", "15m", "30m", "60m", "90m", "1h", "1d", "5d", "1wk", "1mo", "3mo",
+    "1m",
+    "2m",
+    "5m",
+    "15m",
+    "30m",
+    "60m",
+    "90m",
+    "1h",
+    "1d",
+    "5d",
+    "1wk",
+    "1mo",
+    "3mo",
 }
 
 
@@ -60,17 +90,20 @@ def _setting(name: str, default: Any) -> Any:
     """Read a Django setting, then the environment, then ``default``."""
     try:
         from django.conf import settings
-
+        from django.core.exceptions import ImproperlyConfigured
+    except ImportError:  # pragma: no cover - Django not installed
+        return os.environ.get(name, default)
+    try:
         if settings.configured and hasattr(settings, name):
             return getattr(settings, name)
-    except Exception:  # pragma: no cover - Django not importable
-        pass
+    except ImproperlyConfigured:  # pragma: no cover - settings not set up
+        logger.debug("Django settings unavailable; reading %s from env", name)
     return os.environ.get(name, default)
 
 
 def _strip_sa(symbol: str) -> str:
     symbol = symbol.strip().upper()
-    return symbol[:-3] if symbol.endswith(".SA") else symbol
+    return symbol.removesuffix(".SA")
 
 
 def is_b3_ticker(symbol: Any) -> bool:
@@ -99,10 +132,11 @@ def _parse_timestamp(value: Any) -> datetime:
     """Parse brapi's ISO 8601 quote time; fall back to now (UTC)."""
     if isinstance(value, str) and value:
         try:
-            return datetime.fromisoformat(value.replace("Z", "+00:00"))
+            # Python 3.11+ parses a trailing "Z" as UTC.
+            return datetime.fromisoformat(value)
         except ValueError:
             pass
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 def _chunks(items: list[str], size: int) -> Iterable[list[str]]:
@@ -126,13 +160,16 @@ class BrapiClient:
         session: Any = None,
     ):
         self.token = (
-            token if token is not None else str(_setting("BRAPI_API_KEY", "") or "")
+            token
+            if token is not None
+            else str(_setting("BRAPI_API_KEY", "") or "")
         )
-        self.base_url = (base_url or _setting("BRAPI_BASE_URL", DEFAULT_BASE_URL)).rstrip(
-            "/"
-        )
+        self.base_url = (
+            base_url or _setting("BRAPI_BASE_URL", DEFAULT_BASE_URL)
+        ).rstrip("/")
         self.timeout = float(
-            timeout or _setting("BRAPI_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)
+            timeout
+            or _setting("BRAPI_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS)
         )
         self.session = session or requests.Session()
 
@@ -148,14 +185,20 @@ class BrapiClient:
                 url, params=params, headers=headers, timeout=self.timeout
             )
         except requests.RequestException as exc:
-            logger.warning(f"brapi request to {path} failed: {type(exc).__name__}")
-            raise DataSourceError(f"brapi request failed: {type(exc).__name__}") from None
+            logger.warning(
+                f"brapi request to {path} failed: {type(exc).__name__}"
+            )
+            raise DataSourceError(
+                f"brapi request failed: {type(exc).__name__}"
+            ) from None
 
         status = response.status_code
         if status == 404:
             return None
         if status == 429:
-            raise RateLimitError("brapi rate limit or plan quota reached (HTTP 429)")
+            raise RateLimitError(
+                "brapi rate limit or plan quota reached (HTTP 429)"
+            )
         if status in (401, 403):
             raise BrapiAuthError(
                 f"brapi refused the request (HTTP {status}). Check BRAPI_API_KEY "
@@ -167,9 +210,13 @@ class BrapiClient:
         try:
             payload = response.json()
         except ValueError:
-            raise DataSourceError(f"brapi returned invalid JSON for {path}") from None
+            raise DataSourceError(
+                f"brapi returned invalid JSON for {path}"
+            ) from None
         if not isinstance(payload, dict):
-            raise DataSourceError(f"brapi returned an unexpected payload for {path}")
+            raise DataSourceError(
+                f"brapi returned an unexpected payload for {path}"
+            )
         return payload
 
 
@@ -214,7 +261,10 @@ class BrapiAdapter(BaseDataSourceAdapter):
         self.client = client or BrapiClient()
         self.max_symbols_per_request = int(
             max_symbols_per_request
-            or _setting("BRAPI_MAX_SYMBOLS_PER_REQUEST", DEFAULT_MAX_SYMBOLS_PER_REQUEST)
+            or _setting(
+                "BRAPI_MAX_SYMBOLS_PER_REQUEST",
+                DEFAULT_MAX_SYMBOLS_PER_REQUEST,
+            )
         )
         # Old ticker -> current ticker, from the most recent quote call.
         self.last_renames: dict[str, str] = {}
@@ -234,7 +284,9 @@ class BrapiAdapter(BaseDataSourceAdapter):
 
     # -- quotes -----------------------------------------------------------
 
-    def get_quote_details(self, symbols: list[str]) -> dict[str, BrapiQuote | None]:
+    def get_quote_details(
+        self, symbols: list[str]
+    ) -> dict[str, BrapiQuote | None]:
         """Fetch full quotes keyed by the requested (normalized) ticker.
 
         Raises RateLimitError / BrapiAuthError / DataSourceError from the
@@ -263,7 +315,9 @@ class BrapiAdapter(BaseDataSourceAdapter):
             if not isinstance(item, dict):
                 continue
             data = item.get("data")
-            requested = str(item.get("requestedSymbol") or item.get("symbol") or "")
+            requested = str(
+                item.get("requestedSymbol") or item.get("symbol") or ""
+            )
             requested = _strip_sa(requested)
             price = _decimal((data or {}).get("regularMarketPrice"))
             if not requested or not isinstance(data, dict) or price is None:
@@ -279,7 +333,9 @@ class BrapiAdapter(BaseDataSourceAdapter):
                     price=price,
                     timestamp=_parse_timestamp(data.get("regularMarketTime")),
                     currency=str(data.get("currency") or "BRL"),
-                    previous_close=_decimal(data.get("regularMarketPreviousClose")),
+                    previous_close=_decimal(
+                        data.get("regularMarketPreviousClose")
+                    ),
                     day_high=_decimal(data.get("regularMarketDayHigh")),
                     day_low=_decimal(data.get("regularMarketDayLow")),
                     volume=_int(data.get("regularMarketVolume")),
@@ -291,10 +347,14 @@ class BrapiAdapter(BaseDataSourceAdapter):
         return quotes
 
     def get_current_price(self, symbol: str) -> PricePoint | None:
-        quote = self.get_quote_details([symbol]).get(self._validate_symbol(symbol))
+        quote = self.get_quote_details([symbol]).get(
+            self._validate_symbol(symbol)
+        )
         return quote.to_price_point() if quote else None
 
-    def bulk_get_current(self, symbols: list[str]) -> dict[str, PricePoint | None]:
+    def bulk_get_current(
+        self, symbols: list[str]
+    ) -> dict[str, PricePoint | None]:
         results: dict[str, PricePoint | None] = {}
         valid: list[str] = []
         for symbol in symbols:
@@ -316,11 +376,18 @@ class BrapiAdapter(BaseDataSourceAdapter):
         if period not in VALID_RANGES:
             raise DataSourceError(f"Unsupported period for brapi: {period}")
         if interval not in VALID_INTERVALS:
-            raise DataSourceError(f"Unsupported interval for brapi: {interval}")
+            raise DataSourceError(
+                f"Unsupported interval for brapi: {interval}"
+            )
 
         payload = self.client.get(
             "/api/v2/stocks/historical",
-            {"symbols": symbol, "range": period, "interval": interval, "sortOrder": "asc"},
+            {
+                "symbols": symbol,
+                "range": period,
+                "interval": interval,
+                "sortOrder": "asc",
+            },
         )
         points: list[HistoricalPricePoint] = []
         for item in (payload or {}).get("results") or []:
@@ -348,7 +415,7 @@ class BrapiAdapter(BaseDataSourceAdapter):
             return None
         return HistoricalPricePoint(
             symbol=symbol,
-            date=datetime.fromtimestamp(timestamp, tz=timezone.utc).date(),
+            date=datetime.fromtimestamp(timestamp, tz=UTC).date(),
             open_price=_decimal(bar.get("open")) or close,
             high_price=_decimal(bar.get("high")) or close,
             low_price=_decimal(bar.get("low")) or close,
@@ -360,7 +427,9 @@ class BrapiAdapter(BaseDataSourceAdapter):
     # -- profile ----------------------------------------------------------
 
     def get_company_info(self, symbol: str) -> CompanyInfo | None:
-        quote = self.get_quote_details([symbol]).get(self._validate_symbol(symbol))
+        quote = self.get_quote_details([symbol]).get(
+            self._validate_symbol(symbol)
+        )
         if quote is None:
             return None
         return CompanyInfo(

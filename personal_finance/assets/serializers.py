@@ -155,14 +155,22 @@ class AssetCreateUpdateSerializer(serializers.ModelSerializer):
         except DjangoValidationError as exc:
             raise serializers.ValidationError(exc.message_dict)
         # clean() may fill defaults (exchange, currency, maturity from code).
-        for field in ("exchange", "currency", "maturity_date", "external_id", "symbol"):
+        for field in (
+            "exchange",
+            "currency",
+            "maturity_date",
+            "external_id",
+            "symbol",
+        ):
             attrs[field] = getattr(instance, field)
         return attrs
 
     def _current_values(self):
         if self.instance is None:
             return {}
-        return {field: getattr(self.instance, field) for field in self.Meta.fields}
+        return {
+            field: getattr(self.instance, field) for field in self.Meta.fields
+        }
 
 
 if PriceHistory:

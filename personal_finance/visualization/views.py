@@ -255,9 +255,13 @@ def dashboard_summary_api(request: HttpRequest) -> JsonResponse:
         value_by_currency = {}
         for portfolio in portfolios:
             for code, amount in portfolio.value_by_currency().items():
-                value_by_currency[code] = value_by_currency.get(code, 0) + amount
+                value_by_currency[code] = (
+                    value_by_currency.get(code, 0) + amount
+                )
         single_currency = (
-            next(iter(value_by_currency)) if len(value_by_currency) == 1 else None
+            next(iter(value_by_currency))
+            if len(value_by_currency) == 1
+            else None
         )
         total_value = (
             value_by_currency[single_currency]
@@ -290,10 +294,13 @@ def dashboard_summary_api(request: HttpRequest) -> JsonResponse:
 
         summary_data = {
             "total_portfolios": portfolios.count(),
-            "total_value": float(total_value) if total_value is not None else None,
+            "total_value": float(total_value)
+            if total_value is not None
+            else None,
             "currency": single_currency,
             "value_by_currency": {
-                code: float(amount) for code, amount in sorted(value_by_currency.items())
+                code: float(amount)
+                for code, amount in sorted(value_by_currency.items())
             },
             "total_positions": total_positions,
             "top_performers": top_performers,
