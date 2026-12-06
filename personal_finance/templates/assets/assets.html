@@ -50,7 +50,7 @@
                                                 <span class="badge bg-info">{{ asset.get_asset_type_display }}</span>
                                                 {% if asset.is_tesouro_bond %}
                                                     <div class="small text-muted">
-                                                        {{ asset.get_indexer_display|default:"-" }} &middot; maturity {{ asset.maturity_date|date:"d/m/Y"|default:"-" }}
+                                                        {{ asset.get_indexer_display|default:"-" }} · maturity {{ asset.maturity_date|date:"d/m/Y"|default:"-" }}
                                                     </div>
                                                 {% endif %}
                                             </td>
