@@ -77,6 +77,9 @@ from .adapter import (
     YFinanceAdapter,
     MockAdapter,
     DataSourceError,
+    RateLimitError,
+    InvalidSymbolError,
+    currency_for_yahoo_symbol,
 )
 
 # Using logger imported above
@@ -121,22 +124,33 @@ class HistoricalData:
     split_ratio: Decimal = Decimal("1")
 
 
-class DataSourceError(Exception):
-    """Base exception for data source errors."""
-
-    pass
-
-
-class RateLimitError(DataSourceError):
-    """Exception raised when API rate limit is exceeded."""
-
-    pass
+# DataSourceError and RateLimitError are imported from .adapter so the whole
+# package raises (and callers catch) one exception hierarchy.
 
 
 class APIError(DataSourceError):
     """Exception raised for API-related errors."""
 
     pass
+
+
+def _normalize_symbol(symbol) -> str:
+    """Strip and upper-case a symbol; non-strings become an empty string."""
+    if not isinstance(symbol, str):
+        return ""
+    return symbol.strip().upper()
+
+
+def _cached(key: str, expected_type):
+    """Return a cache entry only if it has the expected type.
+
+    A stale or corrupt entry (for example one written by an older code
+    version) is treated as a miss rather than returned to callers.
+    """
+    value = cache.get(key)
+    if value is not None and isinstance(value, expected_type):
+        return value
+    return None
 
 
 class DataSourceService:
@@ -171,15 +185,13 @@ class DataSourceService:
         Raises:
             DataSourceError: If there's an error fetching data
         """
+        symbol = _normalize_symbol(symbol)
         if not symbol:
             return None
 
-        # Clean symbol
-        symbol = symbol.strip().upper()
-
         # Check cache first
         cache_key = f"price_{self.adapter.name}_{symbol}"
-        cached_data = cache.get(cache_key)
+        cached_data = _cached(cache_key, PricePoint)
         if cached_data:
             logger.debug(f"Cache hit for {symbol}")
             return cached_data
@@ -191,7 +203,8 @@ class DataSourceService:
                 # Cache successful result
                 cache.set(cache_key, price_point, self.cache_timeout)
                 logger.info(
-                    f"Fetched current price for {symbol}: ${price_point.price}"
+                    f"Fetched current price for {symbol}: "
+                    f"{price_point.price} {price_point.currency}"
                 )
 
             return price_point
@@ -218,16 +231,15 @@ class DataSourceService:
         Raises:
             DataSourceError: If there's an error fetching data
         """
+        symbol = _normalize_symbol(symbol)
         if not symbol:
             raise DataSourceError("Symbol cannot be empty")
-
-        symbol = symbol.strip().upper()
 
         # Cache key includes period and interval
         cache_key = (
             f"historical_{self.adapter.name}_{symbol}_{period}_{interval}"
         )
-        cached_data = cache.get(cache_key)
+        cached_data = _cached(cache_key, HistoricalSeries)
         if cached_data:
             logger.debug(f"Cache hit for historical data: {symbol}")
             return cached_data
@@ -273,8 +285,9 @@ class DataSourceService:
         # Clean and validate symbols
         cleaned_symbols = []
         for symbol in symbols:
-            if symbol and isinstance(symbol, str):
-                cleaned_symbols.append(symbol.strip().upper())
+            normalized = _normalize_symbol(symbol)
+            if normalized:
+                cleaned_symbols.append(normalized)
 
         if not cleaned_symbols:
             return {}
@@ -285,7 +298,7 @@ class DataSourceService:
 
         for symbol in cleaned_symbols:
             cache_key = f"price_{self.adapter.name}_{symbol}"
-            cached_data = cache.get(cache_key)
+            cached_data = _cached(cache_key, PricePoint)
             if cached_data:
                 results[symbol] = cached_data
             else:
@@ -330,14 +343,13 @@ class DataSourceService:
         Returns:
             CompanyInfo object or None if unavailable
         """
+        symbol = _normalize_symbol(symbol)
         if not symbol:
             return None
 
-        symbol = symbol.strip().upper()
-
         # Cache company info for longer since it changes infrequently
         cache_key = f"company_{self.adapter.name}_{symbol}"
-        cached_data = cache.get(cache_key)
+        cached_data = _cached(cache_key, CompanyInfo)
         if cached_data:
             return cached_data
 
@@ -476,53 +488,64 @@ class DataSourceBase(ABC):
 
 
 class YahooFinanceSource(DataSourceBase):
-    """Yahoo Finance data source implementation.
+    """Yahoo Finance data source for the legacy ``DataSourceManager``.
 
-    Primary data source using yfinance library with comprehensive
-    market data coverage and no API key requirements.
+    Delegates to :class:`YFinanceAdapter` so the legacy manager (used by the
+    price-update command, the assets API and the realtime service) gets the
+    same real yfinance data as :class:`DataSourceService`. B3 symbols use the
+    ``.SA`` suffix and are priced in BRL.
     """
 
-    def __init__(self):
+    def __init__(self, adapter: Optional[YFinanceAdapter] = None):
         super().__init__("Yahoo Finance")
-        self._session = None
+        self._adapter = adapter or YFinanceAdapter()
 
     def get_current_price(self, symbol: str) -> Optional[PriceData]:
-        """Get current price from Yahoo Finance.
+        """Get the latest price, day range and previous close for ``symbol``.
 
-        Uses yfinance library to fetch real-time price data.
-        Implements caching to reduce API calls.
+        Returns None when Yahoo has no recent data for the symbol.
         """
         if not self.is_available():
             return None
 
-        # Check cache first
         cache_key = f"yahoo_price_{symbol}"
-        cached_data = cache.get(cache_key)
+        cached_data = _cached(cache_key, PriceData)
         if cached_data:
             return cached_data
 
         try:
-            # This is where we would use yfinance
-            # For now, return a placeholder implementation
-            logger.info("Fetching Yahoo Finance data for %s", symbol)
+            symbol = self._adapter._validate_symbol(symbol)
+            import yfinance as yf
 
-            # Placeholder implementation - would be replaced with actual yfinance calls
+            # Two sessions give today's bar plus the previous close.
+            hist = yf.Ticker(symbol).history(period="5d", interval="1d")
+            if hist is None or hist.empty:
+                logger.warning("Yahoo Finance has no recent data for %s", symbol)
+                self._record_success()
+                return None
+
+            last = hist.iloc[-1]
+            previous_close = (
+                Decimal(str(hist["Close"].iloc[-2])) if len(hist) > 1 else None
+            )
+            volume = last.get("Volume")
             price_data = PriceData(
                 symbol=symbol,
-                current_price=Decimal("100.00"),  # Placeholder
-                previous_close=Decimal("99.50"),
-                day_high=Decimal("101.00"),
-                day_low=Decimal("98.50"),
-                volume=1000000,
-                currency="USD",
+                current_price=Decimal(str(last["Close"])),
+                previous_close=previous_close,
+                day_high=Decimal(str(last["High"])),
+                day_low=Decimal(str(last["Low"])),
+                volume=int(volume) if volume == volume and volume else None,
+                currency=currency_for_yahoo_symbol(symbol),
+                last_updated=hist.index[-1].to_pydatetime(),
             )
 
-            # Cache for 1 minute
             cache.set(cache_key, price_data, 60)
-
             self._record_success()
             return price_data
 
+        except InvalidSymbolError:
+            raise
         except Exception as e:
             logger.error("Yahoo Finance error for %s: %s", symbol, e)
             self._record_failure()
@@ -531,44 +554,53 @@ class YahooFinanceSource(DataSourceBase):
     def get_historical_data(
         self, symbol: str, start_date: date, end_date: date
     ) -> List[HistoricalData]:
-        """Get historical data from Yahoo Finance."""
+        """Get daily bars between ``start_date`` and ``end_date`` inclusive."""
         if not self.is_available():
             return []
 
         try:
-            # Placeholder implementation
-            logger.info(
-                "Fetching Yahoo Finance historical data for %s", symbol
+            series = self._adapter.fetch_historical_range(
+                symbol, start_date, end_date
             )
-
-            # Would implement actual yfinance historical data fetch here
-            historical_data = []
-
             self._record_success()
-            return historical_data
-
+            return [
+                HistoricalData(
+                    symbol=p.symbol,
+                    date=p.date,
+                    open_price=p.open_price,
+                    high_price=p.high_price,
+                    low_price=p.low_price,
+                    close_price=p.close_price,
+                    adjusted_close=p.adjusted_close,
+                    volume=p.volume,
+                )
+                for p in series.data_points
+            ]
+        except InvalidSymbolError:
+            raise
         except Exception as e:
             logger.error("Yahoo Finance historical data error: %s", e)
             self._record_failure()
             raise APIError(f"Yahoo Finance historical data error: {e}")
 
     def search_symbol(self, query: str) -> List[Dict[str, str]]:
-        """Search symbols using Yahoo Finance."""
-        try:
-            # Placeholder implementation
-            return []
-        except Exception as e:
-            logger.error("Yahoo Finance search error: %s", e)
-            return []
+        """Symbol search is not offered through this source."""
+        return []
 
     def get_company_info(self, symbol: str) -> Optional[Dict[str, Any]]:
-        """Get company information from Yahoo Finance."""
-        try:
-            # Placeholder implementation
-            return {}
-        except Exception as e:
-            logger.error("Yahoo Finance company info error: %s", e)
+        """Get company information as a plain dictionary."""
+        info = self._adapter.get_company_info(symbol)
+        if info is None:
             return None
+        return {
+            "symbol": info.symbol,
+            "name": info.name,
+            "sector": info.sector,
+            "industry": info.industry,
+            "market_cap": info.market_cap,
+            "currency": info.currency,
+            "exchange": info.exchange,
+        }
 
 
 class StockdexSource(DataSourceBase):

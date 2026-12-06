@@ -136,28 +136,21 @@ class TestYFinanceAdapter:
     @patch("yfinance.Ticker")
     def test_get_current_price_success(self, mock_ticker_class):
         """Test successful current price fetching."""
-        # Mock yfinance response
+        import pandas as pd
+
         mock_ticker = MagicMock()
         mock_ticker_class.return_value = mock_ticker
-
-        # Create mock DataFrame-like object
-        mock_hist = MagicMock()
-        mock_hist.empty = False
-        mock_hist.__getitem__.return_value.iloc = MagicMock()
-        mock_hist["Close"].iloc.__getitem__.return_value = 150.50
-        mock_hist["Volume"].iloc.__getitem__.return_value = 1000000
-        mock_hist.index = [MagicMock()]
-        mock_hist.index[-1].to_pydatetime.return_value = datetime(
-            2023, 1, 1, 12, 0, 0
+        # A real DataFrame: a shared MagicMock cannot tell "Close" from "Volume"
+        mock_ticker.history.return_value = pd.DataFrame(
+            {"Close": [150.50], "Volume": [1000000]},
+            index=pd.DatetimeIndex([datetime(2023, 1, 1, 12, 0, 0)]),
         )
-
-        mock_ticker.history.return_value = mock_hist
 
         price_point = self.adapter.get_current_price("AAPL")
 
         assert isinstance(price_point, PricePoint)
         assert price_point.symbol == "AAPL"
-        assert price_point.price == Decimal("150.50")
+        assert price_point.price == Decimal("150.5")
         assert price_point.volume == 1000000
         assert price_point.currency == "USD"
 

@@ -183,32 +183,22 @@ class TestYFinanceAdapterIntegration:
         self, mock_download, mock_yfinance_data
     ):
         """Test bulk price fetching using fixtures."""
-        # Setup mock download response
-        mock_data = MagicMock()
+        # Setup mock download response: yf.download(group_by="ticker")
+        # returns a column MultiIndex of (ticker, field).
+        import pandas as pd
 
-        # For multiple symbols, yfinance returns nested structure
-        mock_aapl_data = MagicMock()
-        mock_aapl_data.empty = False
-        mock_aapl_data["Close"].iloc.__getitem__.return_value = 150.50
-        mock_aapl_data["Volume"].iloc.__getitem__.return_value = 45000000
-        mock_aapl_data.index = [MagicMock()]
-        mock_aapl_data.index[-1].to_pydatetime.return_value = datetime(
-            2023, 1, 1, 16, 0, 0
+        idx = pd.DatetimeIndex([datetime(2023, 1, 1, 16, 0, 0)])
+        mock_data = pd.concat(
+            {
+                "AAPL": pd.DataFrame(
+                    {"Close": [150.50], "Volume": [45000000]}, index=idx
+                ),
+                "MSFT": pd.DataFrame(
+                    {"Close": [300.75], "Volume": [30000000]}, index=idx
+                ),
+            },
+            axis=1,
         )
-
-        mock_msft_data = MagicMock()
-        mock_msft_data.empty = False
-        mock_msft_data["Close"].iloc.__getitem__.return_value = 300.75
-        mock_msft_data["Volume"].iloc.__getitem__.return_value = 30000000
-        mock_msft_data.index = [MagicMock()]
-        mock_msft_data.index[-1].to_pydatetime.return_value = datetime(
-            2023, 1, 1, 16, 0, 0
-        )
-
-        mock_data.__getitem__.side_effect = lambda key: {
-            "AAPL": mock_aapl_data,
-            "MSFT": mock_msft_data,
-        }[key]
 
         mock_download.return_value = mock_data
 
@@ -256,6 +246,10 @@ class TestDataSourceServiceIntegration:
     """Integration tests for DataSourceService with YFinance adapter."""
 
     def setup_method(self):
+        from django.core.cache import cache
+
+        # Cached prices from other tests would mask adapter errors here.
+        cache.clear()
         self.service = create_yfinance_service()
 
     @patch("yfinance.Ticker")
