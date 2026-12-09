@@ -86,7 +86,6 @@ jobs:
           PYTHONPATH: src
           DATABASE_URL: sqlite:///test.db
           DJANGO_SETTINGS_MODULE: config.settings.test
-          DJANGO_SECRET_KEY: test-secret-key-for-ci
           DJANGO_DEBUG: False
         run: |
           # Run Django system checks first (fast fail for obvious config issues)
