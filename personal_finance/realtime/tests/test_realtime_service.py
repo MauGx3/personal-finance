@@ -314,7 +314,7 @@ class TestRealtimeService:
 
         class Handler:
             def on_price(self, price_point):
-                pass
+                """Receive a price update (no-op for this test)."""
 
         service = RealtimeService(mode="polling")
         handler = Handler()

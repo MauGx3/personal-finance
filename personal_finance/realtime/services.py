@@ -969,8 +969,6 @@ def unsubscribe_from_prices(symbols: list[str], callback: Callable):
         asyncio.Task when called inside a running loop, else the number of
         registrations removed.
     """
-    import asyncio
-
     loop = None
     try:
         loop = asyncio.get_event_loop()

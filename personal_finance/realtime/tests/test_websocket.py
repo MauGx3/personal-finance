@@ -174,6 +174,7 @@ class TestEndpointCallbackManagement:
     """Issue #160: unsubscribe and disconnect remove realtime callbacks."""
 
     async def test_unsubscribe_removes_realtime_callback(self):
+        """Unsubscribing removes the callback, so no more price updates arrive."""
         service = RealtimeService(mode="polling")
         with patch("personal_finance.realtime.ws.realtime_service", service):
             endpoint = WebSocketPriceEndpoint()
@@ -198,6 +199,7 @@ class TestEndpointCallbackManagement:
             assert ws.send.call_count == 0
 
     async def test_resubscribe_does_not_duplicate_delivery(self):
+        """Subscribing twice to a symbol still delivers each update once."""
         service = RealtimeService(mode="polling")
         with patch("personal_finance.realtime.ws.realtime_service", service):
             endpoint = WebSocketPriceEndpoint()
@@ -247,6 +249,7 @@ class TestEndpointCallbackManagement:
             assert "c2" not in endpoint.connection_subscriptions
 
     async def test_unsubscribe_without_subscribe_is_noop_and_acks(self):
+        """Unsubscribing what was never subscribed is acknowledged, not an error."""
         service = RealtimeService(mode="polling")
         with patch("personal_finance.realtime.ws.realtime_service", service):
             endpoint = WebSocketPriceEndpoint()
@@ -265,6 +268,7 @@ class TestEndpointCallbackManagement:
             assert service.subscribers == {}
 
     async def test_unsubscribe_case_insensitive_symbols(self):
+        """Unsubscribe matches symbols regardless of case."""
         service = RealtimeService(mode="polling")
         with patch("personal_finance.realtime.ws.realtime_service", service):
             endpoint = WebSocketPriceEndpoint()
@@ -296,6 +300,7 @@ class TestEndpointCallbackManagement:
             assert endpoint.connection_subscriptions["new"] == ["AAPL"]
 
     async def test_subscribe_with_only_blank_symbols_errors(self):
+        """A subscribe with only blank symbols gets an error, not a subscription."""
         service = RealtimeService(mode="polling")
         with patch("personal_finance.realtime.ws.realtime_service", service):
             endpoint = WebSocketPriceEndpoint()
