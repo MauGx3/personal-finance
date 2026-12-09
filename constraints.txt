@@ -22,7 +22,7 @@ matplotlib==3.10.5
 seaborn==0.13.2
 scikit-learn==1.7.1
 statsmodels==0.14.5
-numpy==2.3.1
+numpy==2.2.6
 
 # IO / scraping
 beautifulsoup4==4.12.3

@@ -67,9 +67,6 @@ class Command(BaseCommand):
         self.verbose = options["verbose"]
         self.output_dir = options["output_dir"]
 
-        if self.verbose:
-            # Logging configured via loguru
-
         if self.output_dir:
             output_path = Path(self.output_dir)
             output_path.mkdir(parents=True, exist_ok=True)

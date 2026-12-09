@@ -377,7 +377,7 @@ class TestApplicationUtilities:
 
         # Test reverse relationships
         assert holding in portfolio.holdings.all()
-        assert portfolio in user.portfolios.all()
+        assert portfolio in user.legacy_portfolios.all()
 
 
 @override_settings(DEBUG=True)

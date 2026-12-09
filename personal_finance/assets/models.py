@@ -61,7 +61,7 @@ class Portfolio(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
-        related_name="portfolios",
+        related_name="legacy_portfolios",
     )
     name = models.CharField(max_length=150)
     description = models.TextField(blank=True)

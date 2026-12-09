@@ -53,9 +53,6 @@ class Command(BaseCommand):
         self.dry_run = options["dry_run"]
         self.verbose = options["verbose"]
 
-        if self.verbose:
-            # Logging configured via loguru
-
         loss_service = TaxLossHarvestingService()
         minimum_loss = Decimal(str(options["minimum_loss"]))
 

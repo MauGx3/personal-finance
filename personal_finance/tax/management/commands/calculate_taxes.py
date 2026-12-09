@@ -63,9 +63,6 @@ class Command(BaseCommand):
         self.dry_run = options["dry_run"]
         self.verbose = options["verbose"]
 
-        if self.verbose:
-            # Logging configured via loguru
-
         tax_service = TaxCalculationService()
 
         try:

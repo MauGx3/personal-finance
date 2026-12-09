@@ -157,8 +157,6 @@ class Command(BaseCommand):
         """Execute the command."""
 
         # Configure logging
-        if options["verbose"]:
-            # Logging configured via loguru
 
         try:
             if options["create_strategy"]:
