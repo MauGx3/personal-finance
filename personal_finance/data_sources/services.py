@@ -159,6 +159,18 @@ class DataSourceService:
         self.adapter = adapter
         self.cache_timeout = cache_timeout
 
+    @staticmethod
+    def _normalize_symbol(symbol: str) -> str:
+        """Normalize a symbol for lookup: strip surrounding whitespace, uppercase.
+
+        Pure function: no validation, no raising for bad input. Returns "" for
+        None, non-str input, or input that is empty after stripping, so callers
+        can apply their existing empty-input contract uniformly.
+        """
+        if not isinstance(symbol, str):
+            return ""
+        return symbol.strip().upper()
+
     def get_current_price(self, symbol: str) -> PricePoint | None:
         """Get current price for a symbol with caching.
 
@@ -171,11 +183,9 @@ class DataSourceService:
         Raises:
             DataSourceError: If there's an error fetching data
         """
+        symbol = self._normalize_symbol(symbol)
         if not symbol:
             return None
-
-        # Clean symbol
-        symbol = symbol.strip().upper()
 
         # Check cache first
         cache_key = f"price_{self.adapter.name}_{symbol}"
@@ -218,10 +228,9 @@ class DataSourceService:
         Raises:
             DataSourceError: If there's an error fetching data
         """
+        symbol = self._normalize_symbol(symbol)
         if not symbol:
             raise DataSourceError("Symbol cannot be empty")
-
-        symbol = symbol.strip().upper()
 
         # Cache key includes period and interval
         cache_key = (
@@ -270,11 +279,15 @@ class DataSourceService:
         if not symbols:
             return {}
 
-        # Clean and validate symbols
-        cleaned_symbols = []
+        # Normalize, drop empty/non-str entries, and dedup in first-seen order
+        # so "AAPL" and "aapl" in one request are fetched once.
+        cleaned_symbols: list[str] = []
+        seen: set[str] = set()
         for symbol in symbols:
-            if symbol and isinstance(symbol, str):
-                cleaned_symbols.append(symbol.strip().upper())
+            normalized = self._normalize_symbol(symbol)
+            if normalized and normalized not in seen:
+                seen.add(normalized)
+                cleaned_symbols.append(normalized)
 
         if not cleaned_symbols:
             return {}
@@ -330,10 +343,9 @@ class DataSourceService:
         Returns:
             CompanyInfo object or None if unavailable
         """
+        symbol = self._normalize_symbol(symbol)
         if not symbol:
             return None
-
-        symbol = symbol.strip().upper()
 
         # Cache company info for longer since it changes infrequently
         cache_key = f"company_{self.adapter.name}_{symbol}"
