@@ -13,9 +13,6 @@ name = "shell"
 name = "docker"
 
 [[analyzers]]
-name = "test-coverage"
-
-[[analyzers]]
 name = "python"
 
   [analyzers.meta]
