@@ -7,7 +7,8 @@ and pushes price updates in real-time using the RealtimeService.
 
 import json
 import uuid
-from typing import Dict, Any, List
+from collections.abc import Callable
+from typing import Any, Dict, List
 from loguru import logger
 
 try:
@@ -23,6 +24,22 @@ except ImportError:
 from .services import realtime_service, PricePoint
 
 
+def _normalize_symbols(symbols: Any) -> list[str]:
+    """Normalize client-supplied symbols: strip + uppercase, drop empties.
+
+    Same rule as RealtimeService._normalize_symbol, applied at the transport
+    boundary so per-connection bookkeeping and the service use the same keys.
+    Preserves order and drops duplicates.
+    """
+    normalized: list[str] = []
+    for symbol in symbols or []:
+        if isinstance(symbol, str) and symbol.strip():
+            cleaned = symbol.strip().upper()
+            if cleaned not in normalized:
+                normalized.append(cleaned)
+    return normalized
+
+
 class WebSocketPriceEndpoint:
     """WebSocket endpoint for price subscriptions."""
 
@@ -31,6 +48,10 @@ class WebSocketPriceEndpoint:
         self.connection_subscriptions: Dict[
             str, List[str]
         ] = {}  # connection_id -> [symbols]
+        # connection_id -> the single price callback for that connection.
+        # Invariant: connection_id is in connection_callbacks iff
+        # connection_subscriptions[connection_id] is non-empty.
+        self.connection_callbacks: dict[str, Callable] = {}
 
     async def handle_connection(
         self, websocket: WebSocketServerProtocol, path: str
@@ -110,26 +131,43 @@ class WebSocketPriceEndpoint:
             )
             return
 
-        # Add to connection subscriptions
-        self.connection_subscriptions[connection_id].extend(symbols)
+        normalized = _normalize_symbols(symbols)
+        if not normalized:
+            await self._send_error(
+                websocket, "No valid symbols provided for subscription"
+            )
+            return
 
-        # Create a callback for this connection
-        async def price_callback(price_point: PricePoint):
-            await self._send_price_update(websocket, price_point)
+        subs = self.connection_subscriptions.setdefault(connection_id, [])
+        new_symbols = [s for s in normalized if s not in subs]
+        subs.extend(new_symbols)
 
-        # Subscribe to realtime service
-        await realtime_service.subscribe(symbols, price_callback)
+        # Get or create the ONE callback for this connection, so it can be
+        # found again on unsubscribe and on disconnect.
+        callback = self.connection_callbacks.get(connection_id)
+        if callback is None:
+
+            async def price_callback(price_point: PricePoint):
+                await self._send_price_update(websocket, price_point)
+
+            callback = price_callback
+            self.connection_callbacks[connection_id] = callback
+
+        # Only subscribe symbols this connection did not already hold, so
+        # re-subscribing never duplicates delivery.
+        if new_symbols:
+            await realtime_service.subscribe(new_symbols, callback)
 
         await self._send_message(
             websocket,
             {
                 "type": "subscribed",
-                "symbols": symbols,
-                "message": f"Subscribed to {len(symbols)} symbols",
+                "symbols": normalized,
+                "message": f"Subscribed to {len(normalized)} symbols",
             },
         )
 
-        logger.info(f"Connection {connection_id} subscribed to {symbols}")
+        logger.info(f"Connection {connection_id} subscribed to {normalized}")
 
     async def _handle_unsubscribe(
         self,
@@ -145,25 +183,30 @@ class WebSocketPriceEndpoint:
             )
             return
 
-        # Remove from connection subscriptions
-        for symbol in symbols:
-            if symbol in self.connection_subscriptions[connection_id]:
-                self.connection_subscriptions[connection_id].remove(symbol)
+        normalized = _normalize_symbols(symbols)
+        subs = self.connection_subscriptions.get(connection_id, [])
+        removed = [s for s in normalized if s in subs]
+        for symbol in removed:
+            subs.remove(symbol)
 
-        # Note: For simplicity, we don't unsubscribe from realtime_service here
-        # as we'd need to track callbacks per connection, which adds complexity.
-        # In a production system, you'd want proper callback management.
+        callback = self.connection_callbacks.get(connection_id)
+        if callback is not None and removed:
+            await realtime_service.unsubscribe(removed, callback)
+        if not subs:
+            self.connection_callbacks.pop(connection_id, None)
 
         await self._send_message(
             websocket,
             {
                 "type": "unsubscribed",
-                "symbols": symbols,
-                "message": f"Unsubscribed from {len(symbols)} symbols",
+                "symbols": normalized,
+                "message": f"Unsubscribed from {len(normalized)} symbols",
             },
         )
 
-        logger.info(f"Connection {connection_id} unsubscribed from {symbols}")
+        logger.info(
+            f"Connection {connection_id} unsubscribed from {normalized}"
+        )
 
     async def _send_price_update(
         self, websocket: WebSocketServerProtocol, price_point: PricePoint
@@ -192,11 +235,14 @@ class WebSocketPriceEndpoint:
         await self._send_message(websocket, message)
 
     async def _cleanup_connection(self, connection_id: str):
-        """Clean up a closed connection."""
-        if connection_id in self.connections:
-            del self.connections[connection_id]
-        if connection_id in self.connection_subscriptions:
-            del self.connection_subscriptions[connection_id]
+        """Clean up a closed connection, including its realtime callback."""
+        callback = self.connection_callbacks.pop(connection_id, None)
+        if callback is not None:
+            # Removes the callback from every symbol, even if
+            # connection_subscriptions is out of sync.
+            await realtime_service.unsubscribe_all(callback)
+        self.connections.pop(connection_id, None)
+        self.connection_subscriptions.pop(connection_id, None)
         logger.info(f"Cleaned up connection: {connection_id}")
 
 
@@ -238,6 +284,15 @@ class ASGIWebSocketApp:
 
     def __init__(self):
         self.endpoint = WebSocketPriceEndpoint()
+        # connection_id -> callback, and connection_id -> [symbols]; same
+        # invariant as WebSocketPriceEndpoint.
+        self.connection_callbacks: dict[str, Callable] = {}
+        self.connection_subscriptions: dict[str, list[str]] = {}
+
+    @staticmethod
+    async def _send_json(send, data: dict[str, Any]):
+        """Send one JSON text frame over the ASGI connection."""
+        await send({"type": "websocket.send", "text": json.dumps(data)})
 
     async def __call__(self, scope, receive, send):
         """ASGI application callable."""
@@ -283,34 +338,81 @@ class ASGIWebSocketApp:
             if message_type == "subscribe":
                 symbols = payload.get("symbols", [])
                 if symbols:
-                    # Create callback for ASGI
-                    async def asgi_callback(price_point: PricePoint):
-                        await send(
+                    normalized = _normalize_symbols(symbols)
+                    if not normalized:
+                        await self._send_json(
+                            send,
                             {
-                                "type": "websocket.send",
-                                "text": json.dumps(
-                                    {
-                                        "type": "price_update",
-                                        "data": price_point.to_dict(),
-                                    }
-                                ),
-                            }
+                                "type": "error",
+                                "error": "No valid symbols provided for subscription",
+                            },
                         )
+                        return
 
-                    await realtime_service.subscribe(symbols, asgi_callback)
-
-                    await send(
-                        {
-                            "type": "websocket.send",
-                            "text": json.dumps(
-                                {
-                                    "type": "subscribed",
-                                    "symbols": symbols,
-                                    "message": f"Subscribed to {len(symbols)} symbols",
-                                }
-                            ),
-                        }
+                    subs = self.connection_subscriptions.setdefault(
+                        connection_id, []
                     )
+                    new_symbols = [s for s in normalized if s not in subs]
+                    subs.extend(new_symbols)
+
+                    callback = self.connection_callbacks.get(connection_id)
+                    if callback is None:
+
+                        async def asgi_callback(price_point: PricePoint):
+                            await self._send_json(
+                                send,
+                                {
+                                    "type": "price_update",
+                                    "data": price_point.to_dict(),
+                                },
+                            )
+
+                        callback = asgi_callback
+                        self.connection_callbacks[connection_id] = callback
+
+                    if new_symbols:
+                        await realtime_service.subscribe(new_symbols, callback)
+
+                    await self._send_json(
+                        send,
+                        {
+                            "type": "subscribed",
+                            "symbols": normalized,
+                            "message": f"Subscribed to {len(normalized)} symbols",
+                        },
+                    )
+            elif message_type == "unsubscribe":
+                symbols = payload.get("symbols", [])
+                if not symbols:
+                    await self._send_json(
+                        send,
+                        {
+                            "type": "error",
+                            "error": "No symbols provided for unsubscription",
+                        },
+                    )
+                    return
+
+                normalized = _normalize_symbols(symbols)
+                subs = self.connection_subscriptions.get(connection_id, [])
+                removed = [s for s in normalized if s in subs]
+                for symbol in removed:
+                    subs.remove(symbol)
+
+                callback = self.connection_callbacks.get(connection_id)
+                if callback is not None and removed:
+                    await realtime_service.unsubscribe(removed, callback)
+                if not subs:
+                    self.connection_callbacks.pop(connection_id, None)
+
+                await self._send_json(
+                    send,
+                    {
+                        "type": "unsubscribed",
+                        "symbols": normalized,
+                        "message": f"Unsubscribed from {len(normalized)} symbols",
+                    },
+                )
             elif message_type == "ping":
                 await send(
                     {
@@ -337,7 +439,11 @@ class ASGIWebSocketApp:
             logger.error(f"Error handling ASGI message: {e}")
 
     async def _cleanup_asgi_connection(self, connection_id: str):
-        """Clean up ASGI connection."""
+        """Clean up ASGI connection, including its realtime callback."""
+        callback = self.connection_callbacks.pop(connection_id, None)
+        if callback is not None:
+            await realtime_service.unsubscribe_all(callback)
+        self.connection_subscriptions.pop(connection_id, None)
         logger.info(f"ASGI connection cleaned up: {connection_id}")
 
 

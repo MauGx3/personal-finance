@@ -96,6 +96,18 @@ All messages follow this JSON structure:
 }
 ```
 
+Unsubscribing stops updates for that asset straight away, and closing the
+connection removes all of its subscriptions on the server.
+
+> [!NOTE]
+> The standalone endpoint in `personal_finance/realtime/ws.py`
+> (`start_websocket_server` and `asgi_app`, separate from the Channels route
+> above) uses `subscribe` / `unsubscribe` messages with a `symbols` list.
+> Symbols are case-insensitive. Unsubscribing removes the server-side
+> callback immediately, subscribing again to a symbol you already hold does
+> not duplicate updates, and disconnecting removes every callback the
+> connection registered.
+
 #### Server to Client
 
 **Connection Established**

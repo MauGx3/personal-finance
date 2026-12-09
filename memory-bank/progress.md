@@ -1,6 +1,25 @@
 # Progress
 
-Last updated: 2025-09-28
+Last updated: 2026-12-09
+
+## 2026-12-09: backlog triage and review nits (#159, #160)
+
+- Triage of the 37 open items (15 issues, 22 PRs): 2 fixed in this work,
+  29 kept with a next step, 4 parked for Mauricio's decision (#204, #144,
+  #206 merge order, #36), 2 closed as superseded (#200 by #203, #165 by
+  the #159/#160 fix PR). The table is in that PR's description.
+- #159 fixed: DataSourceService._normalize_symbol is the one normalization
+  site; whitespace-only symbols count as empty; bulk requests dedup.
+- #160 fixed: RealtimeService dedups by callback identity, unsubscribe
+  removes all registrations and returns a count, unsubscribe_all exists,
+  stop() clears subscribers; both ws.py endpoints track one callback per
+  connection and clean up on unsubscribe and disconnect.
+- Merge order: PR #206 fixes #159 too (module-level _normalize_symbol at
+  the same four sites), so whichever merges second must reconcile.
+- Found, not fixed: two DataSourceError classes (adapter.py and
+  services.py) make three data-source tests fail; start_realtime_service
+  rebinds a global that ws.py imported by value; the ws.py endpoints are
+  not wired into config/asgi.py; start_price_feed.py has a syntax error.
 
 ## What works
 

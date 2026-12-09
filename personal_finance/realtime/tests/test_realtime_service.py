@@ -255,6 +255,176 @@ class TestRealtimeService:
         assert len(callback_calls) >= 1
         assert callback_calls[0].symbol == "AAPL"
 
+    # --- Issue #160: unsubscribe really unsubscribes ---
+
+    async def test_subscribe_deduplicates_same_callback(self):
+        """The same callback subscribed twice is registered and notified once."""
+        service = RealtimeService(mode="polling")
+        callback = Mock()
+
+        await service.subscribe(["AAPL"], callback)
+        await service.subscribe(["AAPL"], callback)
+        assert len(service.subscribers["AAPL"]) == 1
+
+        await service._notify_subscribers(
+            "AAPL", PricePoint(symbol="AAPL", price=Decimal(1))
+        )
+        assert callback.call_count == 1
+
+    async def test_subscribe_same_symbol_different_callbacks_both_kept(self):
+        """Distinct callbacks on one symbol are each notified exactly once."""
+        service = RealtimeService(mode="polling")
+        callback1, callback2 = Mock(), Mock()
+
+        await service.subscribe(["AAPL"], callback1)
+        await service.subscribe(["AAPL"], callback2)
+        assert len(service.subscribers["AAPL"]) == 2
+
+        await service._notify_subscribers(
+            "AAPL", PricePoint(symbol="AAPL", price=Decimal(1))
+        )
+        assert callback1.call_count == 1
+        assert callback2.call_count == 1
+
+    async def test_unsubscribe_removes_all_occurrences(self):
+        """Duplicates left by older code are all removed and counted."""
+        service = RealtimeService(mode="polling")
+        callback = Mock()
+        service.subscribers["AAPL"] = [callback, callback]
+
+        removed = await service.unsubscribe(["AAPL"], callback)
+
+        assert removed == 2
+        assert "AAPL" not in await service.get_subscribed_symbols()
+
+    async def test_unsubscribe_returns_count_and_is_idempotent(self):
+        """Unsubscribe returns how many registrations it removed, never raises."""
+        service = RealtimeService(mode="polling")
+        callback, other = Mock(), Mock()
+        await service.subscribe(["AAPL", "MSFT"], callback)
+
+        assert await service.unsubscribe(["AAPL"], callback) == 1
+        assert await service.unsubscribe(["AAPL"], callback) == 0
+        assert await service.unsubscribe(["NOPE"], callback) == 0
+        assert await service.unsubscribe(["MSFT"], other) == 0
+        assert await service.get_subscribed_symbols() == ["MSFT"]
+
+    async def test_unsubscribe_uses_identity_not_equality(self):
+        """An equal but different callback object is not removed."""
+
+        class Handler:
+            def on_price(self, price_point):
+                """Receive a price update (no-op for this test)."""
+
+        service = RealtimeService(mode="polling")
+        handler = Handler()
+        bound = handler.on_price
+        await service.subscribe(["AAPL"], bound)
+
+        # A freshly accessed bound method compares equal but is not the same.
+        assert handler.on_price == bound
+        assert handler.on_price is not bound
+        assert await service.unsubscribe(["AAPL"], handler.on_price) == 0
+        assert await service.unsubscribe(["AAPL"], bound) == 1
+
+    async def test_unsubscribe_is_case_insensitive(self):
+        """Symbols are normalized on both subscribe and unsubscribe."""
+        service = RealtimeService(mode="polling")
+        callback = Mock()
+
+        await service.subscribe(["aapl"], callback)
+        assert await service.get_subscribed_symbols() == ["AAPL"]
+        assert await service.unsubscribe(["AAPL"], callback) == 1
+        assert await service.get_subscribed_symbols() == []
+
+        await service.subscribe(["AAPL"], callback)
+        assert await service.unsubscribe([" aapl "], callback) == 1
+        assert await service.get_subscribed_symbols() == []
+
+    async def test_unsubscribe_all(self):
+        """unsubscribe_all removes one callback everywhere, leaving others."""
+        service = RealtimeService(mode="polling")
+        callback, callback2 = Mock(), Mock()
+        await service.subscribe(["AAPL", "MSFT", "GOOGL"], callback)
+        await service.subscribe(["AAPL"], callback2)
+
+        assert await service.unsubscribe_all(callback) == 3
+        assert service.subscribers == {"AAPL": [callback2]}
+        assert await service.get_subscribed_symbols() == ["AAPL"]
+        assert await service.unsubscribe_all(callback) == 0
+
+    async def test_stop_clears_subscribers(self):
+        """stop() drops every registration, whether or not it was started."""
+        never_started = RealtimeService(mode="polling")
+        await never_started.subscribe(["AAPL"], Mock())
+        await never_started.stop()
+        assert never_started.subscribers == {}
+
+        started = RealtimeService(mode="polling", update_interval=60)
+        await started.subscribe(["AAPL"], Mock())
+        await started.start()
+        await started.stop()
+        assert started.subscribers == {}
+
+    async def test_subscribe_normalizes_and_skips_empty(self):
+        """Blank and non-string symbols are skipped without raising."""
+        service = RealtimeService(mode="polling")
+        callback = Mock()
+
+        await service.subscribe(
+            ["  aapl  ", "   ", "", None, "msft"], callback
+        )
+
+        assert sorted(service.subscribers) == ["AAPL", "MSFT"]
+
+    async def test_notify_subscribers_snapshot_is_safe(self):
+        """A callback that unsubscribes itself does not skip the next one."""
+        service = RealtimeService(mode="polling")
+        callback2 = Mock()
+
+        async def callback1(price_point):
+            await service.unsubscribe(["AAPL"], callback1)
+
+        await service.subscribe(["AAPL"], callback1)
+        await service.subscribe(["AAPL"], callback2)
+
+        await service._notify_subscribers(
+            "AAPL", PricePoint(symbol="AAPL", price=Decimal(1))
+        )
+
+        assert callback2.call_count == 1
+        assert service.subscribers == {"AAPL": [callback2]}
+
+    async def test_notify_subscribers_iterates_a_copy(self):
+        """Mutating the live list during notification does not skip callbacks."""
+        service = RealtimeService(mode="polling")
+        callback2 = Mock()
+
+        def callback1(price_point):
+            # In-place mutation of the registry while it is being notified.
+            service.subscribers["AAPL"].remove(callback1)
+
+        await service.subscribe(["AAPL"], callback1)
+        await service.subscribe(["AAPL"], callback2)
+
+        await service._notify_subscribers(
+            "AAPL", PricePoint(symbol="AAPL", price=Decimal(1))
+        )
+
+        assert callback2.call_count == 1
+
+    async def test_notify_subscribers_normalizes_symbol(self):
+        """A direct caller passing a lowercase symbol still reaches AAPL."""
+        service = RealtimeService(mode="polling")
+        callback = Mock()
+        await service.subscribe(["AAPL"], callback)
+
+        await service._notify_subscribers(
+            "aapl", PricePoint(symbol="AAPL", price=Decimal(1))
+        )
+
+        assert callback.call_count == 1
+
 
 @pytest.mark.asyncio
 class TestGlobalServiceFunctions:
@@ -290,6 +460,32 @@ class TestSynchronousWrapper:
         from personal_finance.realtime.services import subscribe_to_prices
 
         assert callable(subscribe_to_prices)
+
+    def test_unsubscribe_from_prices_wrapper(self):
+        """The sync unsubscribe wrapper removes what the sync subscribe added."""
+        from personal_finance.realtime.services import (
+            subscribe_to_prices,
+            unsubscribe_from_prices,
+        )
+
+        service = RealtimeService(mode="polling")
+        callback = Mock()
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            with patch(
+                "personal_finance.realtime.services.realtime_service", service
+            ):
+                subscribe_to_prices(["aapl"], callback)
+                assert service.subscribers == {"AAPL": [callback]}
+
+                removed = unsubscribe_from_prices(["AAPL"], callback)
+
+            assert removed == 1
+            assert service.subscribers == {}
+        finally:
+            asyncio.set_event_loop(None)
+            loop.close()
 
 
 if __name__ == "__main__":
