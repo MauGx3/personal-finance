@@ -10,6 +10,12 @@ from personal_finance.data_sources.services import (
     create_mock_service,
 )
 from personal_finance.data_sources.adapter import MockAdapter, DataSourceError
+
+# DataSourceService raises its own DataSourceError (services.py), which is a
+# different class from the adapter's; the new #159 tests catch that one.
+from personal_finance.data_sources.services import (
+    DataSourceError as ServiceDataSourceError,
+)
 from personal_finance.data_sources.types import PricePoint, HistoricalSeries
 
 
@@ -194,6 +200,84 @@ class TestDataSourceService:
         assert (
             args[2] == self.service.cache_timeout * 48
         )  # 48x timeout for company info
+
+    # --- Issue #159: one normalization rule, applied before empty checks ---
+
+    def test_normalize_symbol_is_single_source_of_truth(self):
+        """_normalize_symbol strips and uppercases, and never raises."""
+        normalize = DataSourceService._normalize_symbol
+        assert normalize("  aapl  ") == "AAPL"
+        assert normalize("petr4.sa") == "PETR4.SA"
+        assert normalize("   ") == ""
+        assert normalize(None) == ""
+        assert normalize(123) == ""
+
+    def test_get_current_price_whitespace_only_returns_none(self):
+        """Whitespace-only symbols are empty and never reach the adapter."""
+        with patch.object(
+            self.mock_adapter, "get_current_price"
+        ) as adapter_call:
+            assert self.service.get_current_price("   ") is None
+            assert self.service.get_current_price("\t\n") is None
+            assert adapter_call.call_count == 0
+
+    def test_fetch_historical_whitespace_only_raises(self):
+        """Whitespace-only symbols hit the service's own empty guard."""
+        with pytest.raises(
+            ServiceDataSourceError, match="Symbol cannot be empty"
+        ):
+            self.service.fetch_historical("   ")
+
+    def test_get_company_info_whitespace_only_returns_none(self):
+        """Whitespace-only symbols return None for company info."""
+        assert self.service.get_company_info("   ") is None
+
+    def test_get_company_info_adapter_invalid_symbol_returns_none(self):
+        """Symbols the adapter rejects still return None, unchanged."""
+        assert self.service.get_company_info("BRK/B") is None
+
+    @patch("personal_finance.data_sources.services.cache")
+    def test_bulk_get_current_dedups_after_normalization(self, mock_cache):
+        """Duplicates after normalization are fetched once, under one key."""
+        mock_cache.get.return_value = None
+        real_bulk = self.mock_adapter.bulk_get_current
+        with patch.object(
+            self.mock_adapter, "bulk_get_current", side_effect=real_bulk
+        ) as bulk_call:
+            results = self.service.bulk_get_current(
+                ["AAPL", "aapl", "  AAPL "]
+            )
+
+        assert list(results.keys()) == ["AAPL"]
+        bulk_call.assert_called_once_with(["AAPL"])
+
+        with patch.object(
+            self.mock_adapter, "bulk_get_current", side_effect=real_bulk
+        ):
+            results = self.service.bulk_get_current(
+                ["AAPL", "   ", None, 123, "msft"]
+            )
+        assert set(results.keys()) == {"AAPL", "MSFT"}
+
+    def test_bulk_get_current_all_empty_skips_adapter(self):
+        """A request with no usable symbol returns {} without fetching."""
+        with patch.object(self.mock_adapter, "bulk_get_current") as bulk_call:
+            assert self.service.bulk_get_current(["   ", "", None, 7]) == {}
+            assert bulk_call.call_count == 0
+
+    def test_bulk_get_current_result_keys_are_normalized(self):
+        """Result keys are the normalized symbols."""
+        results = self.service.bulk_get_current(["  aapl  ", "googl"])
+        assert set(results.keys()) == {"AAPL", "GOOGL"}
+
+    @patch("personal_finance.data_sources.services.cache")
+    def test_cache_key_uses_normalized_symbol(self, mock_cache):
+        """ "aapl" and "AAPL" share one cache entry."""
+        mock_cache.get.return_value = None
+        self.service.get_current_price("  aapl ")
+
+        cache_key = mock_cache.set.call_args[0][0]
+        assert cache_key == f"price_{self.mock_adapter.name}_AAPL"
 
 
 class TestDataSourceServiceErrorHandling:
