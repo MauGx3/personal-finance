@@ -14,6 +14,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent.parent
 # Minimal secret key for tests
 SECRET_KEY = "test-secret-key"
 
+# Mirror base.py: without these, auth.User and users.User clash (fields.E304)
+# and new models fall back to AutoField (models.W042).
+AUTH_USER_MODEL = "users.User"
+DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
 # File-backed SQLite DB for tests. Using a file (instead of :memory:) ensures
 # Django's test runner can run migrations reliably across connections used by
 # the test runner and the test processes. The file will be created inside the
