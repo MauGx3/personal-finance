@@ -6,7 +6,7 @@ and utility functions that support the application infrastructure.
 """
 
 import pytest
-from django.test import override_settings
+from django.test import TestCase, override_settings
 from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
 from django.conf import settings
