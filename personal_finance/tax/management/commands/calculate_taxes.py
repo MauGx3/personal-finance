@@ -26,6 +26,9 @@ class Command(BaseCommand):
     """
 
     help = "Calculate tax implications for transactions"
+    # Declared here so the attributes set in handle() are not defined outside __init__.
+    dry_run = False
+    verbose = False
 
     def add_arguments(self, parser):
         """Add command arguments."""

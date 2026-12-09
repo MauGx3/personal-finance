@@ -21,6 +21,10 @@ class Command(BaseCommand):
     """
 
     help = "Generate tax reports"
+    # Declared here so the attributes set in handle() are not defined outside __init__.
+    dry_run = False
+    verbose = False
+    output_dir = None
 
     def add_arguments(self, parser):
         """Add command arguments."""
