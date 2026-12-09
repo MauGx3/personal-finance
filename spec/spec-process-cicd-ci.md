@@ -228,3 +228,7 @@ Version History
 ## Related Specifications
 
 - /spec/spec-process-cicd-pr-django-check.md (if present) - spec for PR-level Django checks
+
+## DeepSource test-coverage analyzer
+
+The `test-coverage` analyzer is removed from `.deepsource.toml`. No workflow uploads a coverage report to DeepSource, so the check timed out on every PR. To restore it, add a `DEEPSOURCE_DSN` secret, an upload step after the test run, and the analyzer entry again.
