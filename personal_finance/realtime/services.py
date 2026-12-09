@@ -101,6 +101,10 @@ class RealtimeService:
     Provides a simple publish/subscribe API for receiving near real-time
     price updates from multiple data sources. Supports both polling mode
     (periodic HTTP queries) and websocket mode (push updates to clients).
+
+    Symbols are normalized (strip + uppercase) on subscribe and unsubscribe,
+    and subscriptions are deduplicated by callback identity, so the same
+    callback object is registered at most once per symbol.
     """
 
     def __init__(
@@ -166,45 +170,138 @@ class RealtimeService:
             except asyncio.CancelledError:
                 pass
 
+        # Drop every registration so a stopped service holds no stale
+        # callbacks (and no references to closed connections).
+        async with self._subscription_lock:
+            dropped = sum(len(cbs) for cbs in self.subscribers.values())
+            self.subscribers.clear()
+        if dropped:
+            logger.info(f"Dropped {dropped} subscriber registrations on stop")
+
         logger.info("RealtimeService stopped")
 
-    async def subscribe(self, symbols: List[str], callback: Callable):
+    @staticmethod
+    def _normalize_symbol(symbol: str) -> str:
+        """Normalize a symbol for subscription keys: strip + uppercase.
+
+        Returns "" for None, non-str, or whitespace-only input. Callers skip
+        empty results (see subscribe/unsubscribe).
+        """
+        if not isinstance(symbol, str):
+            return ""
+        return symbol.strip().upper()
+
+    def _remove_callback(self, symbol: str, callback: Callable) -> int:
+        """Remove every registration of this exact callback for one symbol.
+
+        Uses identity (``is``), not equality. Deletes the symbol key when no
+        callbacks remain. Returns the number of registrations removed. The
+        caller must hold ``_subscription_lock``.
+        """
+        callbacks = self.subscribers.get(symbol)
+        if not callbacks:
+            return 0
+        kept = [cb for cb in callbacks if cb is not callback]
+        removed = len(callbacks) - len(kept)
+        if kept:
+            self.subscribers[symbol] = kept
+        else:
+            del self.subscribers[symbol]
+        return removed
+
+    async def subscribe(self, symbols: List[str], callback: Callable) -> None:
         """
         Subscribe to price updates for given symbols.
+
+        - Symbols are normalized (strip + upper) before use; empty or non-str
+          entries are skipped with a warning log.
+        - Subscribing the same callback object (identity) twice for the same
+          symbol registers it once (no duplicate delivery).
+        - Different callback objects for the same symbol are all kept.
 
         Args:
             symbols: List of asset symbols to subscribe to
             callback: Function to call with PricePoint objects
         """
+        subscribed = []
         async with self._subscription_lock:
-            for symbol in symbols:
-                if symbol not in self.subscribers:
-                    self.subscribers[symbol] = []
-                self.subscribers[symbol].append(callback)
+            for raw_symbol in symbols:
+                symbol = self._normalize_symbol(raw_symbol)
+                if not symbol:
+                    logger.warning(
+                        f"Skipping invalid symbol in subscribe: {raw_symbol!r}"
+                    )
+                    continue
+                callbacks = self.subscribers.setdefault(symbol, [])
+                if not any(cb is callback for cb in callbacks):
+                    callbacks.append(callback)
+                subscribed.append(symbol)
 
-        logger.info(f"Subscribed to {len(symbols)} symbols: {symbols}")
+        logger.info(f"Subscribed to {len(subscribed)} symbols: {subscribed}")
 
-    async def unsubscribe(self, symbols: List[str], callback: Callable):
+    async def unsubscribe(self, symbols: List[str], callback: Callable) -> int:
         """
-        Unsubscribe from price updates.
+        Unsubscribe a callback from price updates.
+
+        - Symbols are normalized the same way as in subscribe, so
+          unsubscribe(["AAPL"]) removes a subscribe(["aapl"]) registration.
+        - Removes ALL occurrences of this exact callback object (identity,
+          ``is``) for each requested symbol, including duplicates registered
+          before callbacks were deduplicated. A different callback object
+          that merely compares equal (for example a freshly accessed bound
+          method) is not removed.
+        - Idempotent: unsubscribing a symbol/callback that is not registered
+          is a no-op that logs a warning and contributes 0 to the count.
 
         Args:
             symbols: List of asset symbols to unsubscribe from
-            callback: Callback function to remove
-        """
-        async with self._subscription_lock:
-            for symbol in symbols:
-                if (
-                    symbol in self.subscribers
-                    and callback in self.subscribers[symbol]
-                ):
-                    self.subscribers[symbol].remove(callback)
-                    if not self.subscribers[
-                        symbol
-                    ]:  # Remove empty subscriber list
-                        del self.subscribers[symbol]
+            callback: The exact callback object passed to subscribe
 
-        logger.info(f"Unsubscribed from {len(symbols)} symbols: {symbols}")
+        Returns:
+            Total number of callback registrations removed.
+        """
+        removed_total = 0
+        missing = []
+        async with self._subscription_lock:
+            for raw_symbol in symbols:
+                symbol = self._normalize_symbol(raw_symbol)
+                removed = (
+                    self._remove_callback(symbol, callback) if symbol else 0
+                )
+                if removed:
+                    removed_total += removed
+                else:
+                    missing.append(raw_symbol)
+
+        if missing:
+            logger.warning(
+                f"Unsubscribe found no registration for this callback on: {missing}"
+            )
+        logger.info(
+            f"Unsubscribed {removed_total} registrations from {len(symbols)} symbols"
+        )
+        return removed_total
+
+    async def unsubscribe_all(self, callback: Callable) -> int:
+        """
+        Remove a callback from every symbol it is registered for.
+
+        Idempotent: returns 0 (and logs at debug level) when the callback is
+        not registered anywhere. Used by WebSocket connection cleanup.
+
+        Returns:
+            Total number of callback registrations removed.
+        """
+        removed_total = 0
+        async with self._subscription_lock:
+            for symbol in list(self.subscribers.keys()):
+                removed_total += self._remove_callback(symbol, callback)
+
+        if removed_total:
+            logger.info(f"Removed callback from {removed_total} registrations")
+        else:
+            logger.debug("unsubscribe_all: callback was not registered")
+        return removed_total
 
     async def get_subscribed_symbols(self) -> List[str]:
         """Get list of currently subscribed symbols."""
@@ -335,8 +432,11 @@ class RealtimeService:
 
     async def _notify_subscribers(self, symbol: str, price_point: PricePoint):
         """Notify all subscribers for a symbol with new price data."""
+        symbol = self._normalize_symbol(symbol)
         async with self._subscription_lock:
-            callbacks = self.subscribers.get(symbol, [])
+            # Snapshot: iterate a copy so an unsubscribe during notification
+            # cannot mutate the list being iterated.
+            callbacks = list(self.subscribers.get(symbol, []))
 
         if not callbacks:
             return
@@ -847,6 +947,50 @@ def subscribe_to_prices(symbols: List[str], callback: Callable):
             asyncio.set_event_loop(new_loop)
             new_loop.run_until_complete(
                 realtime_service.subscribe(symbols, callback)
+            )
+        finally:
+            new_loop.close()
+
+
+def unsubscribe_from_prices(symbols: list[str], callback: Callable):
+    """
+    Unsubscribe from price updates (sync wrapper).
+
+    Mirrors subscribe_to_prices: if an event loop is running, the coroutine
+    is scheduled and the Task is returned; otherwise it runs to completion
+    and the int count of removed registrations is returned. (Note the
+    asymmetry: subscribe_to_prices returns None in that second case.)
+
+    Args:
+        symbols: List of asset symbols to unsubscribe from
+        callback: The exact callback object passed to subscribe
+
+    Returns:
+        asyncio.Task when called inside a running loop, else the number of
+        registrations removed.
+    """
+    import asyncio
+
+    loop = None
+    try:
+        loop = asyncio.get_event_loop()
+        if loop.is_running():
+            # If we're in an async context, schedule the coroutine and return the task
+            return asyncio.create_task(
+                realtime_service.unsubscribe(symbols, callback)
+            )
+        else:
+            # If we're not in an async context, run it
+            return loop.run_until_complete(
+                realtime_service.unsubscribe(symbols, callback)
+            )
+    except RuntimeError:
+        # No event loop running, create one
+        new_loop = asyncio.new_event_loop()
+        try:
+            asyncio.set_event_loop(new_loop)
+            return new_loop.run_until_complete(
+                realtime_service.unsubscribe(symbols, callback)
             )
         finally:
             new_loop.close()
