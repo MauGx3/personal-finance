@@ -228,7 +228,7 @@ class TestPortfolioModel:
         )
 
         # Test reverse relationship
-        user_portfolios = user.portfolios.all()
+        user_portfolios = user.legacy_portfolios.all()
         assert portfolio1 in user_portfolios
         assert portfolio2 in user_portfolios
         assert user_portfolios.count() == 2

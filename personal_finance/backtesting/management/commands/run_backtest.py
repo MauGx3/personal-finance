@@ -157,8 +157,6 @@ class Command(BaseCommand):
         """Execute the command."""
 
         # Configure logging
-        if options["verbose"]:
-            # Logging configured via loguru
 
         try:
             if options["create_strategy"]:
@@ -270,15 +268,16 @@ class Command(BaseCommand):
         except Backtest.DoesNotExist:
             raise CommandError(f"Backtest with ID {backtest_id} not found")
 
-        if backtest.status in ["completed", "running"]:
-            if not options.get("force"):
-                self.stdout.write(
-                    self.style.WARNING(
-                        f"Backtest {backtest.name} is already {backtest.status}. "
-                        "Use --force to run anyway."
-                    )
+        if backtest.status in ["completed", "running"] and not options.get(
+            "force"
+        ):
+            self.stdout.write(
+                self.style.WARNING(
+                    f"Backtest {backtest.name} is already {backtest.status}. "
+                    "Use --force to run anyway."
                 )
-                return
+            )
+            return
 
         if options["dry_run"]:
             self.stdout.write(

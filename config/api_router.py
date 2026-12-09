@@ -70,26 +70,34 @@ router = DefaultRouter() if settings.DEBUG else SimpleRouter()
 
 # User management
 if UserViewSet:
-    router.register("users", UserViewSet)
+    router.register("users", UserViewSet, basename="user")
 
 # Asset management
-router.register("assets", AssetViewSet)
+router.register("assets", AssetViewSet, basename="asset")
 if PriceHistoryViewSet:
-    router.register("price-history", PriceHistoryViewSet)
+    router.register(
+        "price-history", PriceHistoryViewSet, basename="price-history"
+    )
 
 # Portfolio management (new comprehensive system)
 if PortfolioViewSet:
-    router.register("portfolios", PortfolioViewSet)
+    router.register("portfolios", PortfolioViewSet, basename="portfolio")
 if PositionViewSet:
-    router.register("positions", PositionViewSet)
+    router.register("positions", PositionViewSet, basename="position")
 if TransactionViewSet:
-    router.register("transactions", TransactionViewSet)
+    router.register("transactions", TransactionViewSet, basename="transaction")
 if PortfolioSnapshotViewSet:
-    router.register("portfolio-snapshots", PortfolioSnapshotViewSet)
+    router.register(
+        "portfolio-snapshots",
+        PortfolioSnapshotViewSet,
+        basename="portfolio-snapshot",
+    )
 
 # Legacy endpoints for backward compatibility
-router.register("legacy-portfolios", LegacyPortfolioViewSet)
-router.register("holdings", HoldingViewSet)
+router.register(
+    "legacy-portfolios", LegacyPortfolioViewSet, basename="legacy-portfolio"
+)
+router.register("holdings", HoldingViewSet, basename="holding")
 
 # Real-time WebSocket management
 if RealtimeViewSet:

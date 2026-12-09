@@ -21,6 +21,10 @@ class Command(BaseCommand):
     """
 
     help = "Generate tax reports"
+    # Declared here so the attributes set in handle() are not defined outside __init__.
+    dry_run = False
+    verbose = False
+    output_dir = None
 
     def add_arguments(self, parser):
         """Add command arguments."""
@@ -66,9 +70,6 @@ class Command(BaseCommand):
         self.dry_run = options["dry_run"]
         self.verbose = options["verbose"]
         self.output_dir = options["output_dir"]
-
-        if self.verbose:
-            # Logging configured via loguru
 
         if self.output_dir:
             output_path = Path(self.output_dir)
