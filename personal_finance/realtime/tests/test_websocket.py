@@ -2,15 +2,16 @@
 Tests for the WebSocket price streaming functionality.
 """
 
-import pytest
 import json
-from unittest.mock import Mock, AsyncMock, patch
 from decimal import Decimal
+from unittest.mock import AsyncMock, Mock, patch
+
+import pytest
 
 from personal_finance.realtime.services import PricePoint, RealtimeService
 from personal_finance.realtime.ws import (
-    WebSocketPriceEndpoint,
     ASGIWebSocketApp,
+    WebSocketPriceEndpoint,
 )
 
 
@@ -426,10 +427,10 @@ class TestWebSocketIntegration:
         """Test that WebSocket modules can be imported."""
         # Test that the module imports work even if websockets is not available
         from personal_finance.realtime.ws import (
-            WebSocketPriceEndpoint,
             ASGIWebSocketApp,
-            websocket_endpoint,
+            WebSocketPriceEndpoint,
             asgi_app,
+            websocket_endpoint,
         )
 
         assert WebSocketPriceEndpoint is not None

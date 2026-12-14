@@ -1,22 +1,23 @@
 """Tests for DataSourceService with mock adapters."""
 
-import pytest
-from decimal import Decimal
 from datetime import datetime
-from unittest.mock import patch, MagicMock
+from decimal import Decimal
+from unittest.mock import MagicMock, patch
 
-from personal_finance.data_sources.services import (
-    DataSourceService,
-    create_mock_service,
-)
-from personal_finance.data_sources.adapter import MockAdapter, DataSourceError
+import pytest
+
+from personal_finance.data_sources.adapter import DataSourceError, MockAdapter
 
 # DataSourceService raises its own DataSourceError (services.py), which is a
 # different class from the adapter's; the new #159 tests catch that one.
 from personal_finance.data_sources.services import (
     DataSourceError as ServiceDataSourceError,
 )
-from personal_finance.data_sources.types import PricePoint, HistoricalSeries
+from personal_finance.data_sources.services import (
+    DataSourceService,
+    create_mock_service,
+)
+from personal_finance.data_sources.types import HistoricalSeries, PricePoint
 
 
 class TestDataSourceService:
