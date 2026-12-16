@@ -101,6 +101,7 @@ LOCAL_APPS = [
     "personal_finance.backtesting",
     "personal_finance.realtime",
     "personal_finance.tax",
+    "personal_finance.dividends",
     # Your stuff: custom apps go here
 ]
 # https://docs.djangoproject.com/en/dev/ref/settings/#installed-apps
