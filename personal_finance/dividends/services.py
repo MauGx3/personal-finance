@@ -22,7 +22,7 @@ from personal_finance.dividends.models import compute_gross
 from personal_finance.portfolios.models import Position
 from personal_finance.portfolios.models import Transaction
 
-ZERO = Decimal("0")
+ZERO = Decimal(0)
 UNSUPPORTED_TYPES = (
     Transaction.TransactionType.SPLIT,
     Transaction.TransactionType.MERGER,

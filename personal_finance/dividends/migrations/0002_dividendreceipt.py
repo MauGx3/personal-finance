@@ -39,12 +39,12 @@ class Migration(migrations.Migration):
                     "tax_withheld",
                     models.DecimalField(
                         decimal_places=2,
-                        default=Decimal("0"),
+                        default=Decimal(0),
                         help_text="Tax withheld at source, as observed (BRL)",
                         max_digits=20,
                         validators=[
                             django.core.validators.MinValueValidator(
-                                Decimal("0")
+                                Decimal(0)
                             )
                         ],
                     ),

@@ -34,7 +34,7 @@ def test_shares_held_before_ex_date(make_asset, make_position, owner):
             ("BUY", 30, EX_DATE),
         ],
     )
-    assert services.shares_held_before(position, EX_DATE) == Decimal("100")
+    assert services.shares_held_before(position, EX_DATE) == Decimal(100)
 
 
 def test_unsupported_history_skipped(
@@ -84,8 +84,8 @@ def test_generate_is_idempotent(make_asset, make_position, owner):
     Transaction.objects.create(
         position=position,
         transaction_type="SELL",
-        quantity=Decimal("100"),
-        price=Decimal("10"),
+        quantity=Decimal(100),
+        price=Decimal(10),
         transaction_date=date(2026, 2, 15),
     )
     third = services.generate_receipts(event)

@@ -56,7 +56,7 @@ def test_receipt_amounts(make_asset, make_position, owner):
     receipt = DividendReceipt.objects.create(
         event=event,
         position=position,
-        shares=Decimal("100"),
+        shares=Decimal(100),
         tax_withheld=Decimal("1.00"),
     )
     receipt.refresh_from_db()
@@ -72,15 +72,15 @@ def test_receipt_rules(make_asset, make_position, owner):
     too_much_tax = DividendReceipt(
         event=event,
         position=position,
-        shares=Decimal("10"),
+        shares=Decimal(10),
         tax_withheld=Decimal("5.01"),
     )
     with pytest.raises(ValidationError):
         too_much_tax.full_clean()
     DividendReceipt.objects.create(
-        event=event, position=position, shares=Decimal("10")
+        event=event, position=position, shares=Decimal(10)
     )
     with pytest.raises(IntegrityError), transaction.atomic():
         DividendReceipt.objects.create(
-            event=event, position=position, shares=Decimal("10")
+            event=event, position=position, shares=Decimal(10)
         )

@@ -17,7 +17,7 @@ def test_admin_pages_and_action(
     client, django_user_model, make_asset, make_position, owner
 ):
     admin_user = django_user_model.objects.create_superuser(
-        username="admin", password="x", email="admin@example.com"
+        username="admin", email="admin@example.com"
     )
     client.force_login(admin_user)
     asset = make_asset("PETR4")

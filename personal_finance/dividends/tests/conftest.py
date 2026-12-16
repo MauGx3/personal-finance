@@ -13,16 +13,12 @@ from personal_finance.portfolios.models import Transaction
 
 @pytest.fixture
 def owner(django_user_model):
-    return django_user_model.objects.create_user(
-        username="owner", password="x"
-    )
+    return django_user_model.objects.create_user(username="owner")
 
 
 @pytest.fixture
 def other_user(django_user_model):
-    return django_user_model.objects.create_user(
-        username="other", password="x"
-    )
+    return django_user_model.objects.create_user(username="other")
 
 
 @pytest.fixture
@@ -53,8 +49,8 @@ def make_position(db):
         position = Position.objects.create(
             portfolio=portfolio,
             asset=asset,
-            quantity=Decimal("0"),
-            average_cost=Decimal("0"),
+            quantity=Decimal(0),
+            average_cost=Decimal(0),
             first_purchase_date=date(2026, 1, 2),
         )
         for transaction_type, quantity, when in trades:
@@ -62,7 +58,7 @@ def make_position(db):
                 position=position,
                 transaction_type=transaction_type,
                 quantity=Decimal(str(quantity)),
-                price=Decimal("10"),
+                price=Decimal(10),
                 transaction_date=when,
             )
         return position
