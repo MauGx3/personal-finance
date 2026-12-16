@@ -7,10 +7,10 @@ existing test, so the dividends tests use this module instead:
     pytest --ds=config.settings.test_dividends personal_finance/dividends
 """
 
-from config.settings.test import *
+from config.settings.test import *  # noqa: F401,F403
 
 INSTALLED_APPS = [
-    *INSTALLED_APPS,
+    *INSTALLED_APPS,  # noqa: F405
     "personal_finance.portfolios",
     "personal_finance.dividends",
 ]
