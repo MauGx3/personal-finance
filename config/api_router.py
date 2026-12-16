@@ -66,6 +66,15 @@ except Exception:  # pragma: no cover - optional
     TaxOptimizationRecommendationViewSet = TaxReportViewSet = None
     TaxAnalyticsViewSet = None
 
+try:
+    from personal_finance.dividends.views import (
+        DividendReceiptViewSet,
+        ProventoEventViewSet,
+    )
+except Exception:  # pragma: no cover - optional
+    logger.exception("Dividends viewsets import failed")
+    DividendReceiptViewSet = ProventoEventViewSet = None
+
 router = DefaultRouter() if settings.DEBUG else SimpleRouter()
 
 # User management
@@ -129,6 +138,18 @@ if TaxReportViewSet:
 if TaxAnalyticsViewSet:
     router.register(
         "tax/analytics", TaxAnalyticsViewSet, basename="tax-analytics"
+    )
+
+# B3 dividends and proventos
+if ProventoEventViewSet:
+    router.register(
+        "dividends/events", ProventoEventViewSet, basename="dividends-event"
+    )
+if DividendReceiptViewSet:
+    router.register(
+        "dividends/receipts",
+        DividendReceiptViewSet,
+        basename="dividends-receipt",
     )
 
 app_name = "api"
