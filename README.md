@@ -240,3 +240,5 @@ Documentation is automatically built and deployed to GitHub Pages via GitHub Act
 - `docs/` for narrative guides (`howto.rst`, `users.rst`, changelog utilities`).
 - Top-level usage guides (`BACKTESTING_USAGE.md`, `REALTIME_USAGE.md`,
   `VISUALIZATION_USAGE.md`, `TAX_USAGE.md`) for feature-specific walkthroughs.
+- [`DIVIDENDS_USAGE.md`](DIVIDENDS_USAGE.md) for tracking B3 dividends, JCP and
+  FII rendimentos (proventos) per position.
