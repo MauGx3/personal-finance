@@ -1,5 +1,9 @@
 version = 1
 
+test_patterns = ["tests/**"]
+
+exclude_patterns = ["**/migrations/**", "notebooks/**"]
+
 [[analyzers]]
 name = "secrets"
 
@@ -11,6 +15,9 @@ name = "shell"
 
 [[analyzers]]
 name = "docker"
+
+[[analyzers]]
+name = "test-coverage"
 
 [[analyzers]]
 name = "python"
