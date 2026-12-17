@@ -25,6 +25,7 @@ class Exchange(models.TextChoices):
     NYSE = "NYSE", "NYSE"
     NASDAQ = "NASDAQ", "NASDAQ"
     CRYPTO = "CRYPTO", "Crypto"
+    TESOURO = "TESOURO", "Tesouro Direto"
     OTHER = "OTHER", "Other"
 
 
@@ -34,6 +35,7 @@ EXCHANGE_CURRENCY = {
     Exchange.NYSE: "USD",
     Exchange.NASDAQ: "USD",
     Exchange.CRYPTO: "USD",
+    Exchange.TESOURO: "BRL",
 }
 
 _B3_TICKER = re.compile(r"^[A-Z]{4}\d{1,2}$")
@@ -59,6 +61,8 @@ def guess_asset_class(ticker: str, exchange: str = Exchange.B3) -> str:
     the guess is FII (the most common case for individual investors) and the
     import report asks for a review of newly created assets.
     """
+    if exchange == Exchange.TESOURO:
+        return AssetClass.FIXED_INCOME
     if exchange != Exchange.B3 or not _B3_TICKER.match(ticker):
         return AssetClass.STOCK if exchange != Exchange.CRYPTO else AssetClass.CRYPTO
     suffix = ticker[4:]
@@ -107,7 +111,11 @@ class Asset(models.Model):
 
     @property
     def quote_symbol(self) -> str:
-        """Symbol to ask the price provider for (Yahoo convention by default)."""
+        """Symbol to ask the price provider for (Yahoo convention by default).
+
+        Tesouro Direto bonds keep their ticker (``IPCA2035``), which the
+        Tesouro Direto provider reads as family and maturity.
+        """
         if self.provider_symbol:
             return self.provider_symbol
         if self.exchange == Exchange.B3:

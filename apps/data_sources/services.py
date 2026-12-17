@@ -78,6 +78,16 @@ def sync_fx(base: str, quote: str, provider: PriceProvider, start: date | None =
     return len(closes)
 
 
+def _provider_for(exchange: str, cache: dict[str, PriceProvider]) -> PriceProvider | None:
+    """The provider configured for ``exchange``, or ``None`` to use the default."""
+    name = settings.PRICE_PROVIDER_BY_EXCHANGE.get(exchange)
+    if not name:
+        return None
+    if name not in cache:
+        cache[name] = get_provider(name)
+    return cache[name]
+
+
 def sync_all(
     provider: PriceProvider | None = None,
     *,
@@ -86,9 +96,15 @@ def sync_all(
 ) -> SyncReport:
     """Sync prices for held assets and the exchange rates they need.
 
+    With an explicit ``provider``, every asset and rate comes from it. Without
+    one, assets on an exchange listed in ``settings.PRICE_PROVIDER_BY_EXCHANGE``
+    (Tesouro Direto bonds) use that provider and the rest use the default.
+
     One failing symbol never stops the run; failures are collected in the report.
     """
+    routed = provider is None
     provider = provider or get_provider()
+    by_exchange: dict[str, PriceProvider] = {}
     base_currency = settings.BASE_CURRENCY
     assets = Asset.objects.filter(is_active=True)
     if not include_unheld:
@@ -99,7 +115,10 @@ def sync_all(
     for asset in assets:
         currencies.add(asset.currency)
         try:
-            report.quotes[asset.ticker] = sync_asset(asset, provider, start)
+            asset_provider = (
+                _provider_for(asset.exchange, by_exchange) if routed else None
+            ) or provider
+            report.quotes[asset.ticker] = sync_asset(asset, asset_provider, start)
         except ProviderError as exc:
             logger.warning("Price sync failed for %s: %s", asset.ticker, exc)
             report.errors[asset.ticker] = str(exc)

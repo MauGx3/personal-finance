@@ -33,8 +33,35 @@ date,type,ticker,quantity,price,fees,amount,currency,exchange,broker,notes
 ```
 
 `type`: BUY, SELL, DIVIDEND, JCP, INCOME, SPLIT, BONUS. `exchange`: B3 (default),
-NYSE, NASDAQ, CRYPTO, OTHER. Dates may be `YYYY-MM-DD` or `DD/MM/YYYY`; numbers
-may use either decimal convention.
+NYSE, NASDAQ, CRYPTO, TESOURO, OTHER. Dates may be `YYYY-MM-DD` or `DD/MM/YYYY`;
+numbers may use either decimal convention.
+
+### Tesouro Direto bonds
+
+Use exchange `TESOURO` and a ticker made of the bond family and its maturity
+year; the price is then synced from the Treasury's daily price file. `quantity`
+is the number of bonds (fractions allowed) and `price` the unit price paid.
+
+| Code | Bond |
+| --- | --- |
+| `SELIC` | Tesouro Selic |
+| `PRE` | Tesouro Prefixado |
+| `PREJ` | Tesouro Prefixado com Juros Semestrais |
+| `IPCA` | Tesouro IPCA+ |
+| `IPCAJ` | Tesouro IPCA+ com Juros Semestrais |
+| `IGPMJ` | Tesouro IGPM+ com Juros Semestrais |
+| `RENDA` | Tesouro Renda+ Aposentadoria Extra |
+| `EDUCA` | Tesouro Educa+ |
+
+```csv
+date,type,ticker,quantity,price,fees,amount,currency,exchange,broker,notes
+2024-01-10,BUY,IPCA2035,0.5,2080.55,,,BRL,TESOURO,Tesouro Direto,
+```
+
+When a family has two bonds maturing in the same year, add the month and day:
+`IPCAJ20450515`. The price sync says so when the year alone is ambiguous. The
+stored price is the morning sell-back price ("PU Venda"), what the Treasury
+would pay that day; coupons are recorded as INCOME rows like any other income.
 
 ## Duplicates and undo
 

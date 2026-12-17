@@ -15,15 +15,19 @@ class Command(BaseCommand):
     def add_arguments(self, parser) -> None:
         parser.add_argument("--all", action="store_true", help="Include assets that are not held.")
         parser.add_argument("--days", type=int, help="Re-fetch this many days instead of resuming.")
-        parser.add_argument("--provider", help="Provider name (default: settings.PRICE_PROVIDER).")
+        parser.add_argument(
+            "--provider",
+            help="Use this provider for every symbol (default: settings.PRICE_PROVIDER, "
+            "and PRICE_PROVIDER_BY_EXCHANGE for Tesouro Direto).",
+        )
 
     def handle(self, *args, **options) -> None:
         start = None
         if options["days"]:
             start = timezone.localdate() - timedelta(days=options["days"])
-        report = sync_all(
-            get_provider(options["provider"]), include_unheld=options["all"], start=start
-        )
+        # Without --provider, each asset uses the provider set for its exchange.
+        provider = get_provider(options["provider"]) if options["provider"] else None
+        report = sync_all(provider, include_unheld=options["all"], start=start)
         for symbol, count in {**report.quotes, **report.fx}.items():
             self.stdout.write(f"{symbol}: {count} days")
         for symbol, error in report.errors.items():

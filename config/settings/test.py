@@ -14,4 +14,6 @@ PRICE_PROVIDERS = {
     "fake": "tests.fakes.FakeProvider",
 }
 PRICE_PROVIDER = "fake"
+PRICE_PROVIDER_BY_EXCHANGE = {}  # tests never reach the Treasury's site
+TESOURO_PRICES_URL = "https://tesouro.invalid/prices.csv"
 MIDDLEWARE = [m for m in MIDDLEWARE if "whitenoise" not in m]

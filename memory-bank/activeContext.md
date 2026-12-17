@@ -1,6 +1,6 @@
 # Active context
 
-Last updated: 2026-11-11
+Last updated: 2026-12-17
 
 ## Current state
 
@@ -18,6 +18,8 @@ layout, uv, ruff, Django 5.2 and Decimal rules from the owner's
 - Built-in Django auth with email login instead of allauth.
 - Reports give tax inputs (monthly sales and gain); no tax rates are encoded.
 - Carried over from old `main`: `analytics/metrics.py` and its tests.
+- Tesouro Direto: exchange `TESOURO`, tickers like `IPCA2035`, priced from the
+  Treasury's free CSV (replaces the brapi/Celery approach of old PR #206).
 
 ## Open questions for the owner
 

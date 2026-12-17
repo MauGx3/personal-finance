@@ -16,6 +16,9 @@ default. It runs comfortably on a NAS.
 - **Generic CSV** for US trades or any broker without a dedicated parser.
 - **Prices and exchange rates** from Yahoo Finance (`yfinance`), stored locally,
   so the dashboard works offline and history accumulates.
+- **Tesouro Direto bonds** priced daily from the Treasury's public price file
+  (Tesouro Transparente, no key needed). Add them with exchange `TESOURO` and a
+  ticker such as `IPCA2035` (see [docs/importing.md](docs/importing.md)).
 - **Dashboard**: market value, unrealized and realized gain, income, value over
   time, allocation by asset class and currency, positions.
 - **Monthly report** of gross sales and realized gain per asset class, and of
@@ -71,7 +74,7 @@ apps/core/           Decimal and parsing helpers, dashboard, template filters
 apps/users/          email-login user
 apps/assets/         asset catalog (ticker, exchange, class, currency)
 apps/portfolios/     portfolios, transactions, holdings; position and valuation services
-apps/data_sources/   price provider interface, yfinance provider, stored quotes and FX
+apps/data_sources/   price provider interface, yfinance and Tesouro Direto providers, quotes, FX
 apps/importers/      statement parsers (B3, generic CSV) and the import service
 apps/analytics/      monthly reports, value history, metric formulas
 apps/api/            REST API
@@ -82,6 +85,8 @@ the web pages, the API and the commands all call. Two extension points are
 plain settings:
 
 - `PRICE_PROVIDERS`: add a class implementing `apps.data_sources.base.PriceProvider`.
+  `PRICE_PROVIDER_BY_EXCHANGE` picks another provider for one exchange
+  (Tesouro Direto bonds use `tesouro`).
 - `IMPORT_PARSERS`: add a class extending `apps.importers.base.StatementParser`.
 
 More in [docs/architecture.md](docs/architecture.md) and [docs/importing.md](docs/importing.md).
