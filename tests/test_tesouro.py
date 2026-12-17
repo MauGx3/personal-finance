@@ -119,6 +119,12 @@ def test_download_failure_is_a_provider_error():
         TesouroDiretoProvider(fetch=fail).daily_closes("IPCA2035", START, END)
 
 
+@override_settings(TESOURO_PRICES_URL="file:///etc/passwd")
+def test_only_https_addresses_are_downloaded():
+    with pytest.raises(ProviderError, match="https"):
+        TesouroDiretoProvider().daily_closes("IPCA2035", START, END)
+
+
 def test_info_names_the_bond():
     info = TesouroDiretoProvider().info("IPCA2035")
     assert (info.name, info.currency) == ("Tesouro IPCA+ 2035", "BRL")

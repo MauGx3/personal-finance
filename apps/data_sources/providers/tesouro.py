@@ -22,6 +22,7 @@ import io
 import logging
 import re
 import unicodedata
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -127,8 +128,11 @@ def parse_prices(text: str) -> dict[tuple[str, date], list[DailyClose]]:
 
 
 def _download(url: str) -> bytes:
+    # Only https: urllib would also open file:// and other local schemes.
+    if urllib.parse.urlsplit(url).scheme != "https":
+        raise ValueError(f"TESOURO_PRICES_URL must be an https address, got {url!r}.")
     request = urllib.request.Request(url, headers={"User-Agent": "personal-finance"})
-    with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+    with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:  # nosec B310
         return response.read()
 
 
