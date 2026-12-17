@@ -6,7 +6,6 @@ Designed for production deployment with proper error handling and monitoring.
 """
 
 import asyncio
-from loguru import logger
 from django.core.management.base import BaseCommand
 
 from personal_finance.realtime.services import price_feed_service
@@ -41,8 +40,6 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         """Execute the command."""
-        if options["verbose"]:
-            # Logging configured via loguru
 
         interval = options["interval"]
         batch_size = options["batch_size"]

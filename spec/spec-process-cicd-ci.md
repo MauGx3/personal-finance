@@ -232,3 +232,11 @@ Version History
 ## DeepSource test-coverage analyzer
 
 The `test-coverage` analyzer is removed from `.deepsource.toml`. No workflow uploads a coverage report to DeepSource, so the check timed out on every PR. To restore it, add a `DEEPSOURCE_DSN` secret, an upload step after the test run, and the analyzer entry again.
+
+## Change record: lint step installs flake8
+
+The lint step ran `flake8` without installing it, so the job failed with exit 127 before any test ran. The step now installs flake8 itself. The lint scope is unchanged: `flake8 src tests` with the `E9,F63,F7,F82` selection. Its only finding was an undefined `TestCase` in `tests/test_expanded_django_config.py`, which is now imported.
+
+## Change record: test job drops DJANGO_SECRET_KEY
+
+DeepSource's Secrets analyzer flagged the literal `DJANGO_SECRET_KEY` in the Run tests step as a blocking hardcoded credential. The test job uses `config.settings.test`, which sets its own `SECRET_KEY` and never reads the environment variable, so the line was dead configuration and is removed. Production still reads `DJANGO_SECRET_KEY` from its environment. The same literal in `deploy-render.yml` is out of scope for this change.

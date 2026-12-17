@@ -20,6 +20,9 @@ class Command(BaseCommand):
     """
 
     help = "Identify tax loss harvesting opportunities"
+    # Declared here so the attributes set in handle() are not defined outside __init__.
+    dry_run = False
+    verbose = False
 
     def add_arguments(self, parser):
         """Add command arguments."""
@@ -52,9 +55,6 @@ class Command(BaseCommand):
         """Handle the command execution."""
         self.dry_run = options["dry_run"]
         self.verbose = options["verbose"]
-
-        if self.verbose:
-            # Logging configured via loguru
 
         loss_service = TaxLossHarvestingService()
         minimum_loss = Decimal(str(options["minimum_loss"]))
