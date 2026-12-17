@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-11
+Last updated: 2026-12-17
 
 ## Works (covered by tests)
 
@@ -11,6 +11,8 @@ Last updated: 2026-11-11
 - Imports: B3 Negociação, B3 Movimentação, generic CSV; dedupe, preview, undo.
 - Dashboard, transactions, import, asset and reports pages; REST API with OpenAPI.
 - Monthly sales/realized gain and income reports; value history.
+- Yearly IRPF inputs page (`/reports/annual/`): year-end positions at cost,
+  income per asset, monthly sales; CSV per section. No tax rules.
 
 ## Not verified
 

@@ -21,6 +21,10 @@ default. It runs comfortably on a NAS.
 - **Monthly report** of gross sales and realized gain per asset class, and of
   income received: the figures needed to work out tax on sales. It does not
   calculate tax.
+- **Yearly tax inputs** for the income tax return (IRPF): each asset's quantity
+  and cost on 31/12 of the year and the year before ("Bens e Direitos"), income
+  received per asset and type, and monthly sales and gain, with CSV downloads.
+  No rates or exemptions are applied.
 - **REST API** with token auth and an OpenAPI page at `/api/docs/`.
 - Money is `Decimal` end to end.
 

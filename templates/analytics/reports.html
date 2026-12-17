@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% load finance %}
 {% block content %}
-<div class="page-head"><h1>Reports</h1>{% include "_portfolio_filter.html" %}</div>
+<div class="page-head"><h1>Reports</h1><div class="actions"><a class="button" href="{% url 'analytics:annual' %}">Yearly tax inputs</a>{% include "_portfolio_filter.html" %}</div></div>
 <section class="card table-wrap">
   <h2>Sales and realized gain by month</h2>
   <p class="muted">Gross sales and the gain at average cost, per asset class: the two monthly figures needed to work out tax on sales. No tax is calculated here.</p>
