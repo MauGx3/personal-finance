@@ -78,8 +78,11 @@ def sync_fx(base: str, quote: str, provider: PriceProvider, start: date | None =
     return len(closes)
 
 
-def _provider_for(exchange: str, cache: dict[str, PriceProvider]) -> PriceProvider | None:
-    """The provider configured for ``exchange``, or ``None`` to use the default."""
+def provider_for_exchange(exchange: str, cache: dict[str, PriceProvider]) -> PriceProvider | None:
+    """The provider configured for ``exchange``, or ``None`` to use the default.
+
+    ``cache`` keeps one provider instance per name across a sync run.
+    """
     name = settings.PRICE_PROVIDER_BY_EXCHANGE.get(exchange)
     if not name:
         return None
@@ -116,7 +119,7 @@ def sync_all(
         currencies.add(asset.currency)
         try:
             asset_provider = (
-                _provider_for(asset.exchange, by_exchange) if routed else None
+                provider_for_exchange(asset.exchange, by_exchange) if routed else None
             ) or provider
             report.quotes[asset.ticker] = sync_asset(asset, asset_provider, start)
         except ProviderError as exc:

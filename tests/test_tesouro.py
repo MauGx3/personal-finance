@@ -202,3 +202,33 @@ def test_sync_prices_command_routes_without_provider_option(portfolio, ipca2035,
     call_command("sync_prices")
     assert "IPCA2035" in capsys.readouterr().out
     assert PriceQuote.objects.filter(asset=ipca2035, source="tesouro").exists()
+
+
+@pytest.mark.django_db
+@override_settings(**ROUTED)
+def test_watched_tesouro_bonds_are_routed_to_their_provider(user, aapl, ipca2035):
+    from apps.tracking.models import WatchedAsset
+    from apps.tracking.services import sync_watched_assets
+
+    WatchedAsset.objects.create(user=user, asset=aapl)
+    WatchedAsset.objects.create(user=user, asset=ipca2035)
+
+    report = sync_watched_assets(start=timezone.localdate() - timedelta(days=7))
+
+    assert not report.errors
+    assert {q.source for q in PriceQuote.objects.filter(asset=ipca2035)} == {"tesouro"}
+    assert {q.source for q in PriceQuote.objects.filter(asset=aapl)} == {"fake"}
+
+
+@pytest.mark.django_db
+@override_settings(**ROUTED)
+def test_track_stocks_command_routes_without_provider_option(user, ipca2035):
+    from io import StringIO
+
+    from apps.tracking.models import WatchedAsset
+
+    WatchedAsset.objects.create(user=user, asset=ipca2035)
+    out = StringIO()
+    call_command("track_stocks", "--days", "7", stdout=out)
+    assert "IPCA2035:" in out.getvalue()
+    assert PriceQuote.objects.filter(asset=ipca2035, source="tesouro").exists()

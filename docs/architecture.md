@@ -54,7 +54,8 @@ PRICE_PROVIDER = "brapi"
 ```
 
 `PRICE_PROVIDER_BY_EXCHANGE` sends the assets of one exchange to another
-provider during a sync. It ships with `{"TESOURO": "tesouro"}`: Tesouro Direto
+provider during a sync (`sync_prices` for held assets, `track_stocks` for
+watched ones). It ships with `{"TESOURO": "tesouro"}`: Tesouro Direto
 bonds are priced by `providers/tesouro.py`, which downloads the Treasury's
 price file once per sync and reads every bond from it. Exchange rates always
 come from the default provider.
