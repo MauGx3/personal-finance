@@ -10,7 +10,9 @@
 3. Create your login once: `docker compose exec web python manage.py createsuperuser`.
 
 The `web` container applies migrations on start. The `prices` container runs
-`sync_prices` every `PRICE_SYNC_INTERVAL_SECONDS` (default six hours).
+`sync_prices`, then `track_stocks` (prices for watched assets that are not held,
+then price alerts), every `PRICE_SYNC_INTERVAL_SECONDS` (default six hours).
+Triggered alerts are printed to the container log and shown on the dashboard.
 
 ## Data and backups
 

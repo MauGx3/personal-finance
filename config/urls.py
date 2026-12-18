@@ -12,6 +12,7 @@ urlpatterns = [
     path("import/", include("apps.importers.urls")),
     path("assets/", include("apps.assets.urls")),
     path("reports/", include("apps.analytics.urls")),
+    path("watchlist/", include("apps.tracking.urls")),
     path("", include("apps.portfolios.urls")),
     path("", include("apps.core.urls")),
 ]
