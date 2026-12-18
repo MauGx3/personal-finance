@@ -11,6 +11,7 @@ from apps.analytics.reports import value_history
 from apps.data_sources.services import sync_all
 from apps.portfolios.models import Portfolio
 from apps.portfolios.services.valuation import snapshot
+from apps.tracking.models import PriceAlert
 
 
 def health(request: HttpRequest) -> JsonResponse:
@@ -35,6 +36,9 @@ def dashboard(request: HttpRequest) -> HttpResponse:
         "selected": selected,
         "snapshot": snapshot(portfolios),
         "history": value_history(portfolios),
+        "triggered_alerts": PriceAlert.objects.filter(
+            user=request.user, is_active=False, triggered_on__isnull=False
+        ).count(),
     }
     return render(request, "core/dashboard.html", context)
 

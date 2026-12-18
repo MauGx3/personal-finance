@@ -30,6 +30,7 @@ multi-tenancy.
 | `apps/data_sources/` | `PriceProvider` interface, yfinance provider, PriceQuote, FxRate, `sync_prices` |
 | `apps/importers/` | readers, `StatementParser`, B3 and generic CSV parsers, `import_statement` |
 | `apps/analytics/` | reports, value history, `metrics.py` formulas |
+| `apps/tracking/` | WatchedAsset, PriceAlert; `services.py` (quote, performance, alerts), `track_stocks` |
 | `apps/api/` | REST API |
 | `templates/`, `static/` | server-rendered UI, one CSS file, one small JS file |
 | `tests/` | all tests; `tests/fakes.py` holds the fake price provider |

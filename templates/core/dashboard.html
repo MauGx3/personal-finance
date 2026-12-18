@@ -16,6 +16,10 @@
   </div>
 </div>
 
+{% if triggered_alerts %}
+<p class="notice" role="status">{{ triggered_alerts }} price alert{{ triggered_alerts|pluralize }} triggered. <a href="{% url 'tracking:watchlist' %}">Review on the watchlist</a>.</p>
+{% endif %}
+
 {% if not snapshot.rows and not history %}
 <section class="card">
   <h2>Start by adding your trades</h2>
