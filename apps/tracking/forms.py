@@ -88,8 +88,10 @@ class AlertForm(TickerForm):
             self.reference_price = default_reference_price(asset) if asset else None
             if self.reference_price is None:
                 raise forms.ValidationError(
-                    f"No stored price for {cleaned['ticker']} yet, so there is nothing to "
-                    "measure a percentage from. Use “Update prices” first, or set a price alert."
+                    "No stored price for %(ticker)s yet, so there is nothing to measure a "
+                    "percentage from. Use “Update prices” first, or set a price alert.",
+                    code="no_price",
+                    params={"ticker": cleaned["ticker"]},
                 )
         if cleaned["condition"] == Condition.FALL_PCT and cleaned["threshold"] >= HUNDRED:
             self.add_error("threshold", "A fall must be less than 100%.")
