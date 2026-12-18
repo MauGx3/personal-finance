@@ -21,7 +21,7 @@ services:
     volumes:
       - data:/data
     command: >
-      sh -c "while true; do python manage.py sync_prices; sleep ${PRICE_SYNC_INTERVAL_SECONDS:-21600}; done"
+      sh -c "while true; do python manage.py sync_prices; python manage.py track_stocks; sleep ${PRICE_SYNC_INTERVAL_SECONDS:-21600}; done"
 
 volumes:
   data:

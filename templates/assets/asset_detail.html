@@ -6,6 +6,23 @@
   {% if latest %}<div class="tile"><div class="value">{{ latest.close|money:object.currency }}</div><div class="sub muted num">{{ latest.day|date:"d/m/Y" }}</div></div>{% endif %}
 </div>
 <section class="card"><h2>Price, last year</h2>{% line_chart price_history object.currency %}</section>
+<section class="card">
+  <div class="page-head">
+    <h2>Performance</h2>
+    {% if watched %}
+    <span class="muted">On your watchlist{% if watched.target_buy %} · buy at or below {{ watched.target_buy|money:object.currency }}{% endif %}{% if watched.target_sell %} · sell at or above {{ watched.target_sell|money:object.currency }}{% endif %} · <a href="{% url 'tracking:watchlist' %}">Watchlist</a></span>
+    {% else %}
+    <form method="post" action="{% url 'tracking:watch-add' %}">{% csrf_token %}
+      <input type="hidden" name="ticker" value="{{ object.ticker }}"><input type="hidden" name="exchange" value="{{ object.exchange }}">
+      <button>Add to watchlist</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="tiles">
+    {% for label, change in performance.items %}<div class="tile"><div class="label">{{ label }}</div><div class="value {{ change|tone }}">{{ change|percent }}</div></div>{% endfor %}
+    {% if year_range %}<div class="tile"><div class="label">52-week range</div><div class="sub">{{ year_range.0|money:object.currency }} – {{ year_range.1|money:object.currency }}</div></div>{% endif %}
+  </div>
+</section>
 <div class="split">
   <section class="card">
     <h2>Your position</h2>

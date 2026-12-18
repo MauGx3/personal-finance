@@ -11,6 +11,8 @@ router.register("assets", views.AssetViewSet, basename="asset")
 router.register("portfolios", views.PortfolioViewSet, basename="portfolio")
 router.register("transactions", views.TransactionViewSet, basename="transaction")
 router.register("holdings", views.HoldingViewSet, basename="holding")
+router.register("watchlist", views.WatchedAssetViewSet, basename="watched-asset")
+router.register("alerts", views.PriceAlertViewSet, basename="price-alert")
 
 urlpatterns = [
     path("schema/", SpectacularAPIView.as_view(), name="schema"),

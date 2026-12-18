@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load finance %}
+{% block title %}Watchlist · Personal Finance{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Watchlist</h1><span class="muted">Assets you follow, with daily closes, targets and price alerts</span></div>
+  <div class="actions">
+    <form method="post" action="{% url 'tracking:sync' %}">{% csrf_token %}<button>Update prices</button></form>
+  </div>
+</div>
+
+{% if triggered_alerts %}
+<div class="notice" role="status">
+  <strong>Triggered alerts</strong>
+  <ul>
+    {% for alert in triggered_alerts %}
+    <li>
+      <a href="{% url 'assets:detail' alert.asset_id %}">{{ alert.asset.ticker }}</a>
+      {% include "tracking/_alert_condition.html" %} — closed at {{ alert.triggered_price|money:alert.asset.currency }} on {{ alert.triggered_on|date:"d/m/Y" }}.
+      {% if alert.note %}<span class="muted">{{ alert.note }}</span>{% endif %}
+      <form method="post" action="{% url 'tracking:alert-rearm' alert.pk %}" style="display:inline">{% csrf_token %}<button class="link">Re-arm</button></form>
+      ·
+      <form method="post" action="{% url 'tracking:alert-delete' alert.pk %}" style="display:inline">{% csrf_token %}<button class="link">Dismiss</button></form>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<section class="card table-wrap">
+  <table>
+    <thead><tr>
+      <th>Asset</th><th class="num">Last close</th><th class="num">Day</th><th class="num">1M</th><th class="num">YTD</th><th class="num">1Y</th>
+      <th class="num">Buy at or below</th><th class="num">Sell at or above</th><th>Signal</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}
+    {% with asset=row.entry.asset perf=row.performance %}
+    <tr>
+      <td><a href="{% url 'assets:detail' asset.pk %}">{{ asset.ticker }}</a>{% if row.entry.notes %}<br><span class="muted">{{ row.entry.notes }}</span>{% endif %}</td>
+      <td class="num">{% if row.quote %}{{ row.quote.price|money:asset.currency }}<br><span class="muted">{{ row.quote.day|date:"d/m/Y" }}</span>{% else %}–{% endif %}</td>
+      <td class="num {{ row.quote.change_pct|tone }}">{{ row.quote.change_pct|percent }}</td>
+      <td class="num {{ perf.1M|tone }}">{{ perf.1M|percent }}</td>
+      <td class="num {{ perf.YTD|tone }}">{{ perf.YTD|percent }}</td>
+      <td class="num {{ perf.1Y|tone }}">{{ perf.1Y|percent }}</td>
+      <td class="num">{{ row.entry.target_buy|money:asset.currency }}</td>
+      <td class="num">{{ row.entry.target_sell|money:asset.currency }}</td>
+      <td>{% if row.zone == "buy" %}<strong class="up">Buy zone</strong>{% elif row.zone == "sell" %}<strong class="down">Sell zone</strong>{% endif %}</td>
+      <td><form method="post" action="{% url 'tracking:watch-remove' row.entry.pk %}">{% csrf_token %}<button class="link">Remove</button></form></td>
+    </tr>
+    {% endwith %}
+    {% empty %}<tr><td colspan="10" class="empty">Nothing on your watchlist yet. Add a ticker below, then use “Update prices”.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card table-wrap">
+  <h2>Active alerts</h2>
+  <table>
+    <thead><tr><th>Asset</th><th>Condition</th><th class="num">Fires at</th><th>Note</th><th></th></tr></thead>
+    <tbody>
+    {% for alert in active_alerts %}
+    <tr>
+      <td><a href="{% url 'assets:detail' alert.asset_id %}">{{ alert.asset.ticker }}</a></td>
+      <td>{% include "tracking/_alert_condition.html" %}</td>
+      <td class="num">{{ alert.target_price|money:alert.asset.currency }}</td>
+      <td>{{ alert.note }}</td>
+      <td><form method="post" action="{% url 'tracking:alert-delete' alert.pk %}">{% csrf_token %}<button class="link danger">Delete</button></form></td>
+    </tr>
+    {% empty %}<tr><td colspan="5" class="empty">No active alerts.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Alerts are checked against the latest stored close when prices are updated, here or by the <code>track_stocks</code> command. An alert fires once; re-arm it to use it again.</p>
+</section>
+
+<div class="split">
+  <form method="post" action="{% url 'tracking:watch-add' %}" class="card stack">
+    <h2>Add to watchlist</h2>{% csrf_token %}{{ watch_form.as_p }}
+    <p class="muted">Adding a ticker that is already listed updates its targets.</p>
+    <div class="actions"><button class="primary">Add</button></div>
+  </form>
+  <form method="post" action="{% url 'tracking:alert-add' %}" class="card stack">
+    <h2>New price alert</h2>{% csrf_token %}{{ alert_form.as_p }}
+    <p class="muted">Percentage alerts are measured from the latest stored close.</p>
+    <div class="actions"><button class="primary">Set alert</button></div>
+  </form>
+</div>
+{% endblock %}

@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "apps.data_sources",
     "apps.importers",
     "apps.analytics",
+    "apps.tracking",
     "apps.api",
 ]
 
