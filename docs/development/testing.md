@@ -180,14 +180,20 @@ open htmlcov/index.html
 
 ## Continuous Integration
 
-Tests run automatically on every push via GitHub Actions.
+`.github/workflows/ci.yml` runs on pushes to `main` and on every pull request,
+as one job on Python 3.14. It installs with `uv sync --locked --all-extras`, then
+runs the same `just` recipes you run locally, with
+`DJANGO_SETTINGS_MODULE=config.settings.test`:
 
-### CI Workflow
+1. `just lint` (ruff)
+2. `just typecheck` (mypy)
+3. `just test` (pytest)
+4. `uv run pip-audit` (known vulnerabilities in the locked dependencies)
 
-1. Lint and format checks
-2. Type checking with mypy
-3. Test execution with coverage
-4. Coverage report upload
+Each step runs even if an earlier check failed, so one run reports every failure.
+
+`.github/workflows/deploy-render.yml` calls the CI workflow first and triggers the
+Render deploy only when every CI step passes.
 
 ## Best Practices
 
