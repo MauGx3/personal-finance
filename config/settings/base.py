@@ -153,8 +153,20 @@ BASE_CURRENCY = env("BASE_CURRENCY", default="BRL")
 # Market data providers, by name. Add a dotted path here to plug in a new one.
 PRICE_PROVIDERS = {
     "yfinance": "apps.data_sources.providers.yfinance.YFinanceProvider",
+    "tesouro": "apps.data_sources.providers.tesouro.TesouroDiretoProvider",
 }
 PRICE_PROVIDER = env("PRICE_PROVIDER", default="yfinance")
+# Assets on these exchanges are priced by another provider than PRICE_PROVIDER.
+PRICE_PROVIDER_BY_EXCHANGE = {"TESOURO": "tesouro"}
+# Daily price history of every Tesouro Direto bond, published by the Treasury.
+TESOURO_PRICES_URL = env(
+    "TESOURO_PRICES_URL",
+    default=(
+        "https://www.tesourotransparente.gov.br/ckan/dataset/"
+        "df56aa42-484a-4a59-8184-7676580c81e3/resource/"
+        "796d2059-14e9-44e3-80c9-2d9e30b405c1/download/PrecoTaxaTesouroDireto.csv"
+    ),
+)
 
 # Statement parsers, tried in order when the format is auto-detected.
 IMPORT_PARSERS = [

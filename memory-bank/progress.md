@@ -8,6 +8,7 @@ Last updated: 2026-12-17
 - Portfolios, transactions (buy, sell, dividend, JCP, income, split, bonus), derived holdings.
 - Valuation in base currency, allocation by class and currency.
 - Price and FX sync through a provider interface; yfinance provider.
+- Tesouro Direto bond prices from the Treasury's public file, routed by exchange.
 - Imports: B3 Negociação, B3 Movimentação, generic CSV; dedupe, preview, undo.
 - Dashboard, transactions, import, asset and reports pages; REST API with OpenAPI.
 - Monthly sales/realized gain and income reports; value history.
@@ -20,6 +21,9 @@ Last updated: 2026-12-17
 
 - Live yfinance calls (blocked in the development sandbox; the provider is
   exercised only through a fake in tests).
+- The Tesouro Direto file download (blocked in the sandbox; the parser is tested
+  on sample rows with the published columns). Exact "Tipo Titulo" spelling for
+  Renda+ and Educa+ in the real file.
 - Docker image build.
 - B3 parsers against real exports (built from the documented column headers).
 

@@ -19,7 +19,12 @@ from apps.assets.models import Asset
 from apps.core.money import CENT
 from apps.data_sources.base import PriceProvider, ProviderError
 from apps.data_sources.registry import get_provider
-from apps.data_sources.services import SyncReport, latest_quotes, sync_asset
+from apps.data_sources.services import (
+    SyncReport,
+    latest_quotes,
+    provider_for_exchange,
+    sync_asset,
+)
 
 from .models import HUNDRED, PriceAlert
 
@@ -121,13 +126,19 @@ def sync_watched_assets(
     """Fetch closes for followed assets that are not held.
 
     Held assets are already synced by ``data_sources.services.sync_all``; one
-    failing symbol never stops the run.
+    failing symbol never stops the run. Without an explicit ``provider``,
+    assets are routed by exchange the same way ``sync_all`` routes them.
     """
+    routed = provider is None
     provider = provider or get_provider()
+    by_exchange: dict[str, PriceProvider] = {}
     report = SyncReport()
     for asset in watched_assets().exclude(holdings__quantity__gt=0):
         try:
-            report.quotes[asset.ticker] = sync_asset(asset, provider, start)
+            asset_provider = (
+                provider_for_exchange(asset.exchange, by_exchange) if routed else None
+            ) or provider
+            report.quotes[asset.ticker] = sync_asset(asset, asset_provider, start)
         except ProviderError as exc:
             logger.warning("Price sync failed for watched %s: %s", asset.ticker, exc)
             report.errors[asset.ticker] = str(exc)

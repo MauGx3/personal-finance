@@ -27,7 +27,8 @@ class Command(BaseCommand):
             start = None
             if options["days"]:
                 start = timezone.localdate() - timedelta(days=options["days"])
-            report = sync_watched_assets(get_provider(options["provider"]), start=start)
+            provider = get_provider(options["provider"]) if options["provider"] else None
+            report = sync_watched_assets(provider, start=start)
             for symbol, count in report.quotes.items():
                 self.stdout.write(f"{symbol}: {count} days")
             for symbol, error in report.errors.items():

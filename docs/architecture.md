@@ -53,11 +53,19 @@ PRICE_PROVIDERS = {"yfinance": "...", "brapi": "apps.data_sources.providers.brap
 PRICE_PROVIDER = "brapi"
 ```
 
+`PRICE_PROVIDER_BY_EXCHANGE` sends the assets of one exchange to another
+provider during a sync (`sync_prices` for held assets, `track_stocks` for
+watched ones). It ships with `{"TESOURO": "tesouro"}`: Tesouro Direto
+bonds are priced by `providers/tesouro.py`, which downloads the Treasury's
+price file once per sync and reads every bond from it. Exchange rates always
+come from the default provider.
+
 ## Security
 
 - Every page and API endpoint requires login; querysets are filtered by the
   portfolio's owner.
 - Uploads are limited to 10 MB, read in memory, never stored or executed.
 - `config.settings.prod` refuses to start with the development secret key.
-- The app makes outbound requests only to the price provider, with symbols
-  taken from the asset catalog, never from a user-supplied URL.
+- The app makes outbound requests only to the price providers: Yahoo Finance,
+  with symbols taken from the asset catalog, and the Treasury's price file at
+  `TESOURO_PRICES_URL` (a setting, never a user-supplied URL).
