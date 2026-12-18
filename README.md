@@ -16,6 +16,9 @@ default. It runs comfortably on a NAS.
 - **Generic CSV** for US trades or any broker without a dedicated parser.
 - **Prices and exchange rates** from Yahoo Finance (`yfinance`), stored locally,
   so the dashboard works offline and history accumulates.
+- **Watchlist and price alerts** for assets you follow, held or not: last
+  close, day change, 1M/YTD/1Y performance, buy and sell targets, and alerts
+  when a close crosses a price or moves a percentage.
 - **Dashboard**: market value, unrealized and realized gain, income, value over
   time, allocation by asset class and currency, positions.
 - **Monthly report** of gross sales and realized gain per asset class, and of
@@ -47,7 +50,7 @@ docker compose exec web python manage.py createsuperuser
 ```
 
 The stack has two containers: `web` (the app) and `prices` (runs `sync_prices`
-every six hours). All data lives in the `data` volume as one SQLite file, so a
+and `track_stocks` every six hours). All data lives in the `data` volume as one SQLite file, so a
 backup is a copy of that file. To use PostgreSQL instead, set `DATABASE_URL`.
 See [docs/deployment.md](docs/deployment.md).
 
@@ -56,6 +59,7 @@ See [docs/deployment.md](docs/deployment.md).
 | Task | Command |
 | --- | --- |
 | Update prices | `uv run python manage.py sync_prices` |
+| Watched assets and alerts | `uv run python manage.py track_stocks` |
 | Import from the shell | `uv run python manage.py import_statement file.xlsx` |
 | Preview an import | add `--dry-run` |
 | Tests | `uv run pytest` |
@@ -74,6 +78,7 @@ apps/portfolios/     portfolios, transactions, holdings; position and valuation 
 apps/data_sources/   price provider interface, yfinance provider, stored quotes and FX
 apps/importers/      statement parsers (B3, generic CSV) and the import service
 apps/analytics/      monthly reports, value history, metric formulas
+apps/tracking/       watchlist, price alerts, quote and performance figures
 apps/api/            REST API
 ```
 

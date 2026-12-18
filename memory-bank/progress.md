@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-11
+Last updated: 2026-12-17
 
 ## Works (covered by tests)
 
@@ -11,6 +11,10 @@ Last updated: 2026-11-11
 - Imports: B3 Negociação, B3 Movimentação, generic CSV; dedupe, preview, undo.
 - Dashboard, transactions, import, asset and reports pages; REST API with OpenAPI.
 - Monthly sales/realized gain and income reports; value history.
+- Stock tracking: watchlist with buy/sell targets, price alerts (price or %
+  move, fire once, re-arm), 1W–1Y performance and 52-week range from stored
+  closes, `track_stocks` command, page, API (`/api/watchlist/`, `/api/alerts/`,
+  `/api/assets/{id}/quote/`).
 
 ## Not verified
 

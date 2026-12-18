@@ -10,7 +10,7 @@
    the API and management commands.
 3. **Decimal everywhere.** Outside values enter through `apps/core/money.py`.
 4. **Small footprint.** No Redis, Celery or JavaScript build. A loop container
-   runs `sync_prices`; SQLite is the default database.
+   runs `sync_prices` and `track_stocks`; SQLite is the default database.
 
 ## Data flow
 

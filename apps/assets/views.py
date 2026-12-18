@@ -6,6 +6,8 @@ from django.urls import reverse
 from django.views.generic import UpdateView
 
 from apps.portfolios.models import Holding, Transaction
+from apps.tracking.models import WatchedAsset
+from apps.tracking.services import performance, year_range
 
 from .models import Asset
 
@@ -25,6 +27,9 @@ class AssetDetailView(LoginRequiredMixin, UpdateView):
         quotes = list(self.object.quotes.order_by("-day")[:260])[::-1]
         context["price_history"] = [(q.day, q.close) for q in quotes]
         context["latest"] = quotes[-1] if quotes else None
+        context["performance"] = performance(self.object)
+        context["year_range"] = year_range(self.object)
+        context["watched"] = WatchedAsset.objects.filter(user=user, asset=self.object).first()
         context["holdings"] = Holding.objects.filter(
             asset=self.object, portfolio__user=user
         ).select_related("portfolio")
